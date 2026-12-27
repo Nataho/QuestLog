@@ -1,0 +1,67 @@
+{{define "content"}}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Campaigns</p>
+    <h1>Campaigns</h1>
+    <p class="muted">Group big projects, share guilds with their quests, and track progress.</p>
+  </div>
+</header>
+<div class="split">
+  <section class="stack">
+    {{if .Projects}}
+    <div class="campaign-grid campaign-grid-wide">
+      {{range .Projects}}
+      <article class="campaign-card campaign-card-full surface-light">
+        <div class="campaign-card-head">
+          <a class="campaign-title" href="/projects/{{.ID}}">{{.Title}}</a>
+          <span class="pill pill-due">{{if .DueDate}}Due {{day (sd .DueDate)}}{{else}}No due date{{end}}</span>
+        </div>
+        {{if .Subjects}}<div class="quest-meta">{{range .Subjects}}<a class="pill pill-subject" href="/subjects/{{.ID}}" style="--dot: {{.Color}}"><span class="dot"></span>{{.Code}}</a>{{end}}</div>{{end}}
+        <div class="progress"><div class="progress-fill" style="width: {{.Progress}}%"></div></div>
+        <span class="campaign-meta">{{.Progress}}% · {{.ClearedTasks}}/{{.TotalTasks}} quests cleared</span>
+      </article>
+      {{end}}
+    </div>
+    {{else}}
+    <div class="empty-card"><p>No active campaigns yet. Create one on the right.</p></div>
+    {{end}}
+    {{if .Archived}}
+    <details class="panel panel-dark archived-box">
+      <summary class="section-head"><h2>Archived Campaigns</h2><span class="count">{{len .Archived}}</span></summary>
+      <div class="card-list">
+        {{range .Archived}}
+        <article class="campaign-card campaign-card-full campaign-card-dark">
+          <div class="campaign-card-head">
+            <a class="campaign-title" href="/projects/{{.ID}}">{{.Title}}</a>
+            <span class="pill pill-due">Archived</span>
+          </div>
+          <span class="campaign-meta">{{.Progress}}% · {{.ClearedTasks}}/{{.TotalTasks}} quests cleared</span>
+        </article>
+        {{end}}
+      </div>
+    </details>
+    {{end}}
+  </section>
+  <aside class="panel panel-light form-panel">
+    <h2>New Campaign</h2>
+    {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+    <form method="post" action="/projects" class="stack">
+      <label class="field">Title
+        <input type="text" name="title" value="{{.Form.Title}}" required maxlength="200" placeholder="e.g. Thesis Capstone">
+      </label>
+      <label class="field">Brief <span class="hint">Markdown supported</span>
+        <textarea name="description_md" rows="5" placeholder="Goal, scope, links…">{{.Form.DescriptionMD}}</textarea>
+      </label>
+      <div class="form-grid">
+        <label class="field">Due date <input type="date" name="due_date" value="{{.Form.DueDate}}"></label>
+        <label class="field">Sort order <input type="number" name="sort_order" value="{{if .Form.SortOrder}}{{.Form.SortOrder}}{{else}}0{{end}}"></label>
+      </div>
+      <fieldset class="field-group">
+        <legend>Guilds</legend>
+        {{template "subjectChecks" (dict "Subjects" .Subjects "Form" .Form)}}
+      </fieldset>
+      <button type="submit" class="btn btn-accent btn-block">Create Campaign</button>
+    </form>
+  </aside>
+</div>
+{{end}}

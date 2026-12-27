@@ -1,0 +1,110 @@
+{{define "content"}}
+<header class="board-head">
+  <div>
+    <p class="eyebrow">Quest Board · {{.TZ}}</p>
+    <h1 class="date-heading">{{.TodayLabel}}</h1>
+  </div>
+</header>
+
+{{if .Overdue}}
+<details class="overdue-strip" open>
+  <summary><span>Overdue Quests</span><span class="count count-warn">{{len .Overdue}}</span></summary>
+  <div class="overdue-grid">
+    {{range .Overdue}}
+    <article class="overdue-card" data-task-card="{{.ID}}">
+      <div class="overdue-info">
+        <a class="overdue-title" href="/tasks/{{.ID}}">{{.Title}}</a>
+        <div class="quest-meta">
+          <span class="pill pill-overdue">{{.OverdueLabel}}</span>
+          {{if .ProjectID}}<a class="pill pill-campaign" href="/projects/{{.ProjectID}}">{{.ProjectTitle}}</a>{{end}}
+          {{range .Direct}}<a class="pill pill-subject" href="/tasks?subject={{.ID}}" style="--dot: {{.Color}}"><span class="dot"></span>{{.Code}}</a>{{end}}
+          {{range .Inherited}}<a class="pill pill-subject pill-inherited" href="/tasks?subject={{.ID}}" style="--dot: {{.Color}}" title="Inherited from campaign"><span class="dot"></span>{{.Code}}<span class="inherit-mark" aria-hidden="true">↳</span></a>{{end}}
+          {{if .Stages}}<span class="meta-note">{{.Done}}/{{.Total}} Objectives</span>{{end}}
+        </div>
+      </div>
+      <button type="button" class="btn btn-warn reclaim-btn" data-reclaim="{{.ID}}" data-today="{{$.Today}}">Reclaim for Today</button>
+    </article>
+    {{end}}
+  </div>
+</details>
+{{end}}
+
+<section class="campaign-strip">
+  <div class="section-head">
+    <h2>Campaigns</h2>
+    <a href="/projects" class="link-more">View all →</a>
+  </div>
+  {{if .Campaigns}}
+  <div class="campaign-grid">
+    {{range .Campaigns}}
+    <a class="campaign-card surface-light" href="/projects/{{.ID}}">
+      <span class="campaign-title">{{.Title}}</span>
+      <span class="campaign-due">{{if .DueDate}}Due {{day (sd .DueDate)}}{{else}}No due date{{end}}</span>
+      <div class="progress"><div class="progress-fill" style="width: {{.Progress}}%"></div></div>
+      <span class="campaign-meta">{{.Progress}}% · {{.ClearedTasks}}/{{.TotalTasks}} quests cleared</span>
+    </a>
+    {{end}}
+  </div>
+  {{else}}
+  <div class="empty-card"><p>No campaigns yet. <a href="/projects">Start a campaign</a> to group quests for a big project.</p></div>
+  {{end}}
+</section>
+
+<div class="board-columns">
+  <section class="panel panel-light active-panel">
+    <div class="section-head">
+      <h2>Active Quests</h2>
+      <span class="count" data-count="active">{{.ActiveCount}}</span>
+    </div>
+    <div class="card-list" id="active-list">
+      {{range .Active}}{{template "taskcard" .}}{{end}}
+    </div>
+    <p class="empty" id="active-empty" {{if .Active}}hidden{{end}}>No active quests for today. <a href="/tasks/new">Add one</a> or summon a quick quest.</p>
+  </section>
+
+  <details class="panel panel-dark cleared-panel" id="cleared-today" open>
+    <summary class="section-head">
+      <h2>Cleared Today</h2>
+      <span class="count count-done" data-count="cleared">{{.ClearedCount}}</span>
+    </summary>
+    <div class="card-list" id="cleared-list">
+      {{range .Cleared}}{{template "taskcard" .}}{{end}}
+    </div>
+    <p class="empty" id="cleared-empty" {{if .Cleared}}hidden{{end}}>Nothing cleared yet today.</p>
+  </details>
+</div>
+
+<section class="panel panel-light timetable-sheet">
+  <div class="section-head">
+    <h2>Timetable</h2>
+    <div class="head-actions">
+      <a class="btn btn-accent btn-small" href="/export/schedule.ics">Export Schedule (.ics)</a>
+      <a class="link-more" href="/schedule">Edit timetable →</a>
+    </div>
+  </div>
+  {{if .HasBlocks}}
+    {{template "timetable" (dict "TT" .Timetable "TodayWeekday" .TodayWeekday)}}
+  {{else}}
+    <p class="empty">No classes on your timetable yet. <a href="/schedule">Build your timetable</a> and export it to Google Calendar.</p>
+  {{end}}
+  <p class="ics-note">Import into a dedicated secondary calendar in desktop Google Calendar (<em>Settings → Import &amp; export</em>) so you can wipe and re-import <strong>QuestLog Classes</strong> whenever your classes change.</p>
+</section>
+
+<section class="upcoming-section">
+  <div class="section-head">
+    <h2>Upcoming Quests</h2>
+    <div class="head-actions">
+      <a class="btn btn-accent btn-small" href="/export/deadlines.ics">Export Deadlines (.ics)</a>
+      <a class="link-more" href="/tasks">View all →</a>
+    </div>
+  </div>
+  <p class="ics-note ics-note-dark">Import into a dedicated secondary calendar in desktop Google Calendar (<em>Settings → Import &amp; export</em>) so you can wipe and re-import <strong>QuestLog Deadlines</strong> whenever deadlines move.</p>
+  {{if .Upcoming}}
+  <div class="upcoming-list">
+    {{range .Upcoming}}{{template "taskcard" .}}{{end}}
+  </div>
+  {{else}}
+  <div class="empty-card"><p>Nothing due in the next 14 days.</p></div>
+  {{end}}
+</section>
+{{end}}

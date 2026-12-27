@@ -1,0 +1,81 @@
+{{define "content"}}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Outpost Settings</p>
+    <h1>Adventurer Profile</h1>
+  </div>
+</header>
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+<div class="settings-grid">
+  <section class="panel panel-light">
+    <h2>Profile</h2>
+    <form method="post" action="/settings" class="stack">
+      <input type="hidden" name="action" value="profile">
+      <label class="field">Timezone
+        <input type="text" name="timezone" value="{{.User.Timezone}}" list="tz-list" required>
+        <datalist id="tz-list">{{range .Timezones}}<option value="{{.}}">{{end}}</datalist>
+      </label>
+      <p class="hint">Today, overdue checks and deadline exports use this IANA timezone.</p>
+      <div class="form-grid">
+        <label class="field">Default term start <input type="date" name="default_term_start" value="{{.DefaultTermStart}}"></label>
+        <label class="field">Default term end <input type="date" name="default_term_end" value="{{.DefaultTermEnd}}"></label>
+      </div>
+      <p class="hint">Default term dates pre-fill new Timetable class blocks.</p>
+      <button type="submit" class="btn btn-accent">Save Profile</button>
+    </form>
+  </section>
+  <section class="panel panel-light">
+    <h2>Change Password</h2>
+    <form method="post" action="/settings" class="stack">
+      <input type="hidden" name="action" value="password">
+      <label class="field">Current password <input type="password" name="current_password" required autocomplete="current-password"></label>
+      <label class="field">New password <span class="hint">at least 8 characters</span><input type="password" name="new_password" required minlength="8" autocomplete="new-password"></label>
+      <label class="field">Confirm new password <input type="password" name="confirm_password" required minlength="8" autocomplete="new-password"></label>
+      <button type="submit" class="btn btn-accent">Update Password</button>
+    </form>
+  </section>
+  <section class="panel panel-dark">
+    <h2>Backup</h2>
+    <p class="muted">Download a JSON snapshot of your guilds, campaigns, quests (with objectives), and timetable. The server keeps its own SQLite snapshots.</p>
+    <a class="btn btn-accent" href="/settings/export.json">Download JSON Backup</a>
+  </section>
+</div>
+{{if .User.IsAdmin}}
+<section class="panel panel-dark" id="guild-invites">
+  <div class="section-head"><h2>Guild Invites</h2><span class="pill pill-due">Admin</span></div>
+  <form method="post" action="/settings" class="invite-form">
+    <input type="hidden" name="action" value="invite_create">
+    <label class="field">Max uses <input type="number" name="max_uses" value="{{.InviteForm.MaxUses}}" min="1" max="100" required></label>
+    <label class="field">Expires in days <span class="hint">0 = never</span><input type="number" name="expires_days" value="{{.InviteForm.ExpiresDays}}" min="0" max="365" required></label>
+    <button type="submit" class="btn btn-accent">Create Guild Invite</button>
+  </form>
+  {{if .Invites}}
+  <div class="table-wrap">
+    <table class="invite-table">
+      <thead><tr><th>Code</th><th>Used</th><th>Expires</th><th>Created</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {{range .Invites}}
+        <tr>
+          <td><code>{{.Code}}</code></td>
+          <td>{{.UsedCount}}/{{.MaxUses}}</td>
+          <td>{{if .ExpiresAt}}{{day (slice (sd .ExpiresAt) 0 10)}}{{else}}Never{{end}}</td>
+          <td>{{day (slice (sd .CreatedAt) 0 10)}}</td>
+          <td>
+            <form method="post" action="/settings" class="inline-form" data-confirm-form="Revoke this Guild Invite?">
+              <input type="hidden" name="action" value="invite_delete">
+              <input type="hidden" name="invite_id" value="{{.ID}}">
+              <button type="submit" class="btn btn-small btn-danger-quiet">Revoke</button>
+            </form>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="empty">No invite codes yet. Create one so a classmate can register.</p>
+  {{end}}
+</section>
+{{end}}
+{{end}}

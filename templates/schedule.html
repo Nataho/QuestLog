@@ -1,0 +1,102 @@
+{{define "content"}}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Timetable</p>
+    <h1>Training Schedule</h1>
+    <p class="muted">Recurring classes for the term, checked for overlaps, exported as Google Calendar-ready .ics files.</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn btn-accent" href="/export/schedule.ics">Export Schedule (.ics)</a>
+  </div>
+</header>
+<p class="ics-note ics-note-dark">Import into a dedicated secondary calendar in desktop Google Calendar (<em>Settings → Import &amp; export</em>) so you can wipe and re-import <strong>QuestLog Classes</strong> whenever a class drops or moves.</p>
+
+{{if .Timetable.Collisions}}
+<div class="warning-banner" role="alert">
+  <strong>Schedule collision:</strong> overlapping classes share a day and time.
+  <ul>
+    {{range .Timetable.Collisions}}<li><strong>{{.DayLabel}}</strong>: {{.A}} overlaps {{.B}}</li>{{end}}
+  </ul>
+</div>
+{{end}}
+{{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+
+<div class="split schedule-split">
+  <div class="stack">
+    <section class="panel panel-light timetable-sheet">
+      <div class="section-head"><h2>Weekly Timetable</h2></div>
+      {{if .Timetable.HasBlocks}}
+        {{template "timetable" (dict "TT" .Timetable "TodayWeekday" .TodayWeekday)}}
+      {{else}}
+        <p class="empty">No classes yet. Add your first block on the right.</p>
+      {{end}}
+    </section>
+    {{if .Blocks}}
+    <section class="panel panel-dark">
+      <div class="section-head"><h2>Class Blocks</h2><span class="count">{{len .Blocks}}</span></div>
+      <ul class="block-list">
+        {{range .Blocks}}
+        <li class="block-row">
+          <span class="dot" style="--dot: {{if .SubjectColor}}{{.SubjectColor}}{{else}}#6E7781{{end}}"></span>
+          <div class="block-info">
+            <strong>{{if .SubjectCode}}[{{.SubjectCode}}] {{end}}{{.Title}}</strong>
+            <span class="muted">{{.DaysOfWeek}} · {{.StartTime}}–{{.EndTime}} · {{day .TermStart}} – {{day .TermEnd}}{{if .Location}} · {{.Location}}{{end}}</span>
+          </div>
+          <a class="btn btn-small btn-dark-quiet" href="/schedule?edit={{.ID}}">Edit</a>
+        </li>
+        {{end}}
+      </ul>
+    </section>
+    {{end}}
+  </div>
+  <aside class="panel panel-light form-panel">
+    <h2>{{if .Editing}}Edit Class Block{{else}}New Class Block{{end}}</h2>
+    <form method="post" action="/schedule" class="stack">
+      <input type="hidden" name="action" value="save">
+      {{if .Editing}}<input type="hidden" name="id" value="{{.Form.ID}}">{{end}}
+      <label class="field">Class title
+        <input type="text" name="title" value="{{.Form.Title}}" required maxlength="200" placeholder="e.g. Data Structures Lecture">
+      </label>
+      <label class="field">Guild <span class="hint">optional</span>
+        <select name="subject_id">
+          <option value="">No guild</option>
+          {{range .Subjects}}<option value="{{.ID}}" {{if eq $.Form.SubjectID (printf "%d" .ID)}}selected{{end}}>{{.Code}} — {{.Name}}</option>{{end}}
+        </select>
+      </label>
+      <fieldset class="field-group">
+        <legend>Days</legend>
+        <div class="days-checks">
+          <label class="check-pill"><input type="checkbox" name="days" value="MO" {{if .Form.HasDay "MO"}}checked{{end}}> Mon</label>
+          <label class="check-pill"><input type="checkbox" name="days" value="TU" {{if .Form.HasDay "TU"}}checked{{end}}> Tue</label>
+          <label class="check-pill"><input type="checkbox" name="days" value="WE" {{if .Form.HasDay "WE"}}checked{{end}}> Wed</label>
+          <label class="check-pill"><input type="checkbox" name="days" value="TH" {{if .Form.HasDay "TH"}}checked{{end}}> Thu</label>
+          <label class="check-pill"><input type="checkbox" name="days" value="FR" {{if .Form.HasDay "FR"}}checked{{end}}> Fri</label>
+          <label class="check-pill"><input type="checkbox" name="days" value="SA" {{if .Form.HasDay "SA"}}checked{{end}}> Sat</label>
+          <label class="check-pill"><input type="checkbox" name="days" value="SU" {{if .Form.HasDay "SU"}}checked{{end}}> Sun</label>
+        </div>
+      </fieldset>
+      <div class="form-grid">
+        <label class="field">Start time <input type="time" name="start_time" value="{{.Form.StartTime}}" required></label>
+        <label class="field">End time <input type="time" name="end_time" value="{{.Form.EndTime}}" required></label>
+      </div>
+      <div class="form-grid">
+        <label class="field">Term start <input type="date" name="term_start" value="{{.Form.TermStart}}" required></label>
+        <label class="field">Term end <input type="date" name="term_end" value="{{.Form.TermEnd}}" required></label>
+      </div>
+      <label class="field">Location <input type="text" name="location" value="{{.Form.Location}}" maxlength="200" placeholder="Room 204 / Lab B"></label>
+      <label class="field">Notes <textarea name="notes" rows="3" placeholder="Bring calculator, lab coat…">{{.Form.Notes}}</textarea></label>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-accent">{{if .Editing}}Save Changes{{else}}Add Class Block{{end}}</button>
+        {{if .Editing}}<a class="btn btn-quiet" href="/schedule">Cancel</a>{{end}}
+      </div>
+    </form>
+    {{if .Editing}}
+    <form method="post" action="/schedule" class="danger-zone danger-zone-light" data-confirm-form="Delete this class block?">
+      <input type="hidden" name="action" value="delete">
+      <input type="hidden" name="id" value="{{.Form.ID}}">
+      <button type="submit" class="btn btn-danger btn-block">Delete Class Block</button>
+    </form>
+    {{end}}
+  </aside>
+</div>
+{{end}}

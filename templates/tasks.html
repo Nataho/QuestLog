@@ -1,0 +1,49 @@
+{{define "content"}}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Quest Log</p>
+    <h1>All Quests</h1>
+  </div>
+  <div class="head-actions"><a class="btn btn-accent" href="/tasks/new">+ New Quest</a></div>
+</header>
+
+<form method="get" action="/tasks" class="filter-bar panel panel-light">
+  <label class="field">Search
+    <input type="search" name="q" value="{{.FilterQuery}}" placeholder="Title or notes">
+  </label>
+  <label class="field">Guild
+    <select name="subject">
+      <option value="">All guilds</option>
+      {{range .Subjects}}<option value="{{.ID}}" {{if eq $.FilterSubject (printf "%d" .ID)}}selected{{end}}>{{.Code}} — {{.Name}}</option>{{end}}
+    </select>
+  </label>
+  <label class="field">Campaign
+    <select name="project">
+      <option value="">All campaigns</option>
+      <option value="none" {{if eq .FilterProject "none"}}selected{{end}}>No campaign</option>
+      {{range .Campaigns}}<option value="{{.ID}}" {{if eq $.FilterProject (printf "%d" .ID)}}selected{{end}}>{{.Title}}{{if .IsArchived}} (archived){{end}}</option>{{end}}
+    </select>
+  </label>
+  <label class="field">Status
+    <select name="status">
+      <option value="all" {{if eq .FilterStatus "all"}}selected{{end}}>All</option>
+      <option value="active" {{if eq .FilterStatus "active"}}selected{{end}}>Active</option>
+      <option value="completed" {{if eq .FilterStatus "completed"}}selected{{end}}>Cleared</option>
+    </select>
+  </label>
+  <label class="check-inline"><input type="checkbox" name="overdue" value="1" {{if .FilterOverdue}}checked{{end}}> Overdue only</label>
+  <div class="filter-actions">
+    <button type="submit" class="btn btn-accent">Filter</button>
+    {{if .HasFilters}}<a class="btn btn-quiet" href="/tasks">Reset</a>{{end}}
+  </div>
+</form>
+
+<section class="panel panel-light">
+  <div class="section-head"><h2>Results</h2><span class="count">{{len .Tasks}}</span></div>
+  {{if .Tasks}}
+  <div class="card-list">{{range .Tasks}}{{template "taskcard" .}}{{end}}</div>
+  {{else}}
+  <p class="empty">No quests match these filters.</p>
+  {{end}}
+</section>
+{{end}}

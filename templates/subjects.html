@@ -1,0 +1,54 @@
+{{define "content"}}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Guilds</p>
+    <h1>Guilds</h1>
+    <p class="muted">Guilds tag quests and timetable classes. Each colour shows as a small dot or stripe.</p>
+  </div>
+</header>
+<div class="split">
+  <section class="stack">
+    {{if .Subjects}}
+    <div class="subject-grid">
+      {{range .Subjects}}
+      <article class="subject-card panel {{if .IsArchived}}panel-dark{{else}}panel-light{{end}}">
+        <div class="subject-card-head">
+          <span class="dot dot-large" style="--dot: {{.Color}}"></span>
+          <a class="subject-title" href="/subjects/{{.ID}}">{{.Code}} · {{.Name}}</a>
+          {{if .IsArchived}}<span class="pill pill-due">Archived</span>{{end}}
+        </div>
+        <p class="subject-stats {{if .IsArchived}}muted{{else}}muted{{end}}">{{.OpenCount}} open · {{.ClearedCount}} cleared · {{.Campaigns}} campaigns · {{.Blocks}} classes</p>
+      </article>
+      {{end}}
+    </div>
+    {{else}}
+    <div class="empty-card"><p>No guilds yet. Add your first course or discipline on the right.</p></div>
+    {{end}}
+  </section>
+  <aside class="panel panel-light form-panel">
+    <h2>New Guild</h2>
+    {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+    <form method="post" action="/subjects" class="stack">
+      <label class="field">Code
+        <input type="text" name="code" value="{{.Form.Code}}" maxlength="20" required placeholder="CS 101">
+      </label>
+      <label class="field">Name
+        <input type="text" name="name" value="{{.Form.Name}}" maxlength="100" required placeholder="Data Structures">
+      </label>
+      <fieldset class="field-group">
+        <legend>Colour</legend>
+        <div class="swatches">
+          {{range .Swatches}}
+          <label class="swatch" title="{{.Name}}">
+            <input type="radio" name="color" value="{{.Hex}}" {{if eq $.Form.Color .Hex}}checked{{end}}>
+            <span class="dot dot-large" style="--dot: {{.Hex}}"></span>
+            <span class="swatch-name">{{.Name}}</span>
+          </label>
+          {{end}}
+        </div>
+      </fieldset>
+      <button type="submit" class="btn btn-accent btn-block">Create Guild</button>
+    </form>
+  </aside>
+</div>
+{{end}}

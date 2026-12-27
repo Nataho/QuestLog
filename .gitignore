@@ -1,0 +1,20 @@
+# Runtime data and secrets
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+backups/
+data/
+
+# Build output
+/questlog
+/questlog.exe
+
+# Graphify caches and machine-specific pointers (published outputs stay tracked)
+graphify-out/cache/
+graphify-out/.graphify_python
+graphify-out/.graphify_root
+graphify-out/.graphify_*
+graphify-out/cost.json

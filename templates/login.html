@@ -1,0 +1,20 @@
+{{define "content"}}
+<section class="auth-wrap">
+  <div class="auth-card surface-light">
+    <p class="eyebrow">QuestLog</p>
+    <h1>Enter the Quest Board</h1>
+    <p class="muted">Sign in to your Outpost to see today's quests.</p>
+    {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+    <form method="post" action="/login" class="stack">
+      <label class="field">Username
+        <input type="text" name="username" value="{{.Username}}" required autofocus autocomplete="username">
+      </label>
+      <label class="field">Password
+        <input type="password" name="password" required autocomplete="current-password">
+      </label>
+      <button type="submit" class="btn btn-accent btn-block">Sign in</button>
+    </form>
+    <p class="auth-alt">Have a Guild Invite? <a href="/register{{if .Invite}}?code={{.Invite}}{{end}}">Join the Outpost</a></p>
+  </div>
+</section>
+{{end}}

@@ -1,0 +1,56 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{{.Title}} · QuestLog</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="nav-{{.Nav}}">
+<a class="skip-link" href="#main">Skip to content</a>
+{{if .User}}
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/" aria-label="QuestLog home">Quest<span>Log</span></a>
+    <nav class="topnav" aria-label="Main">
+      <a href="/" class="{{if eq .Nav "board"}}is-active{{end}}">Quest Board</a>
+      <a href="/projects" class="{{if eq .Nav "projects"}}is-active{{end}}">Campaigns</a>
+      <a href="/tasks" class="{{if eq .Nav "tasks"}}is-active{{end}}">Quests</a>
+      <a href="/schedule" class="{{if eq .Nav "schedule"}}is-active{{end}}">Timetable</a>
+      <a href="/subjects" class="{{if eq .Nav "subjects"}}is-active{{end}}">Guilds</a>
+      <a href="/settings" class="{{if eq .Nav "settings"}}is-active{{end}}">Settings</a>
+    </nav>
+    <div class="topbar-actions">
+      <button type="button" class="btn btn-accent" data-open-quick>+ Log Quest</button>
+      <form method="post" action="/logout" class="inline-form">
+        <button type="submit" class="btn btn-dark-quiet" title="Log out {{.User.Username}}">Log out</button>
+      </form>
+    </div>
+  </div>
+</header>
+<dialog id="quick-dialog" class="quick-dialog" aria-labelledby="quick-title">
+  <form id="quick-form" method="post" action="/api/tasks/quick">
+    <h2 id="quick-title">+ Log Quest</h2>
+    <p class="muted">A quick quest lands on today's Active Quests. Open it later to add objectives and guilds.</p>
+    <label class="field">Quest title
+      <input type="text" name="title" maxlength="200" required autocomplete="off" placeholder="e.g. Review chapter 4 notes">
+    </label>
+    <label class="field">Due date <span class="hint">optional</span>
+      <input type="date" name="due_date">
+    </label>
+    <p class="form-error" id="quick-error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-quiet" data-close-quick>Cancel</button>
+      <button type="submit" class="btn btn-accent">Log Quest</button>
+    </div>
+  </form>
+</dialog>
+{{end}}
+<main id="main" class="page">
+{{template "content" .}}
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script src="/static/app.js" defer></script>
+</body>
+</html>{{end}}

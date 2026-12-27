@@ -1,0 +1,33 @@
+{{define "content"}}
+<section class="auth-wrap">
+  <div class="auth-card surface-light auth-card-wide">
+    <p class="eyebrow">QuestLog</p>
+    <h1>Join with a Guild Invite</h1>
+    <p class="muted">QuestLog is invite-only. Enter your invite code and choose an adventurer name.</p>
+    {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+    {{if and .InviteCode (not .InviteOK)}}<p class="form-note">That invite code does not look usable yet — double-check it with your admin.</p>{{end}}
+    <form method="post" action="/register" class="stack">
+      <label class="field">Guild Invite code
+        <input type="text" name="invite_code" value="{{.InviteCode}}" required autocomplete="off" placeholder="ABCD-EFGH" spellcheck="false">
+      </label>
+      <div class="form-grid">
+        <label class="field">Username
+          <input type="text" name="username" value="{{.Username}}" required minlength="3" maxlength="32" autocomplete="username" pattern="[A-Za-z0-9_.\-]{3,32}">
+        </label>
+        <label class="field">Email <span class="hint">optional</span>
+          <input type="email" name="email" value="{{.Email}}" autocomplete="email">
+        </label>
+      </div>
+      <label class="field">Timezone
+        <input type="text" name="timezone" value="{{.Timezone}}" list="tz-list" required>
+        <datalist id="tz-list">{{range .Timezones}}<option value="{{.}}">{{end}}</datalist>
+      </label>
+      <label class="field">Password <span class="hint">at least 8 characters</span>
+        <input type="password" name="password" required minlength="8" autocomplete="new-password">
+      </label>
+      <button type="submit" class="btn btn-accent btn-block">Create Account</button>
+    </form>
+    <p class="auth-alt">Already an adventurer? <a href="/login">Sign in</a></p>
+  </div>
+</section>
+{{end}}

@@ -1,0 +1,82 @@
+{{define "content"}}
+<nav class="crumbs"><a href="/subjects">← Guilds</a></nav>
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Guild{{if .Subject.IsArchived}} · Archived{{end}}</p>
+    <h1><span class="dot dot-large" style="--dot: {{.Subject.Color}}"></span>{{.Subject.Code}} · {{.Subject.Name}}</h1>
+    <p class="muted">{{.OpenCount}} open quests · {{.ClearCount}} cleared</p>
+  </div>
+  <div class="head-actions">
+    <form method="post" action="/subjects/{{.Subject.ID}}" class="inline-form">
+      {{if .Subject.IsArchived}}<input type="hidden" name="action" value="unarchive"><button type="submit" class="btn btn-dark-quiet">Unarchive</button>{{else}}<input type="hidden" name="action" value="archive"><button type="submit" class="btn btn-dark-quiet">Archive</button>{{end}}
+    </form>
+  </div>
+</header>
+<div class="split">
+  <div class="stack">
+    {{if .Overdue}}
+    <section class="panel panel-dark">
+      <div class="section-head"><h2>Overdue Quests</h2><span class="count count-warn">{{len .Overdue}}</span></div>
+      <div class="card-list">{{range .Overdue}}{{template "taskcard" .}}{{end}}</div>
+    </section>
+    {{end}}
+    <section class="panel panel-light">
+      <div class="section-head"><h2>Open Quests</h2><span class="count">{{len .Open}}</span></div>
+      {{if .Open}}<div class="card-list">{{range .Open}}{{template "taskcard" .}}{{end}}</div>{{else}}<p class="empty">No open quests in this guild.</p>{{end}}
+    </section>
+    <details class="panel panel-dark" {{if .Cleared}}open{{end}}>
+      <summary class="section-head"><h2>Cleared Quests</h2><span class="count count-done">{{len .Cleared}}</span></summary>
+      {{if .Cleared}}<div class="card-list">{{range .Cleared}}{{template "taskcard" .}}{{end}}</div>{{else}}<p class="empty">Nothing cleared yet.</p>{{end}}
+    </details>
+    <section class="panel panel-dark">
+      <div class="section-head"><h2>Campaigns</h2><span class="count">{{len .Projects}}</span></div>
+      {{if .Projects}}
+      <div class="campaign-grid">
+        {{range .Projects}}
+        <a class="campaign-card campaign-card-dark" href="/projects/{{.ID}}">
+          <span class="campaign-title">{{.Title}}</span>
+          <span class="campaign-meta">{{.Progress}}% · {{.ClearedTasks}}/{{.TotalTasks}} quests cleared</span>
+        </a>
+        {{end}}
+      </div>
+      {{else}}<p class="empty">No campaigns use this guild.</p>{{end}}
+    </section>
+    <section class="panel panel-dark">
+      <div class="section-head"><h2>Timetable Classes</h2><span class="count">{{len .Blocks}}</span></div>
+      {{if .Blocks}}
+      <ul class="plain-list">
+        {{range .Blocks}}
+        <li><strong>{{.Title}}</strong> · {{.DaysOfWeek}} · {{.StartTime}}–{{.EndTime}} · {{day .TermStart}} – {{day .TermEnd}}{{if .Location}} · {{.Location}}{{end}}</li>
+        {{end}}
+      </ul>
+      {{else}}<p class="empty">No classes use this guild.</p>{{end}}
+    </section>
+  </div>
+  <aside class="panel panel-light form-panel">
+    <h2>Edit Guild</h2>
+    {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+    <form method="post" action="/subjects/{{.Subject.ID}}" class="stack">
+      <input type="hidden" name="action" value="save">
+      <label class="field">Code <input type="text" name="code" value="{{.Form.Code}}" maxlength="20" required></label>
+      <label class="field">Name <input type="text" name="name" value="{{.Form.Name}}" maxlength="100" required></label>
+      <fieldset class="field-group">
+        <legend>Colour</legend>
+        <div class="swatches">
+          {{range .Swatches}}
+          <label class="swatch" title="{{.Name}}">
+            <input type="radio" name="color" value="{{.Hex}}" {{if eq $.Form.Color .Hex}}checked{{end}}>
+            <span class="dot dot-large" style="--dot: {{.Hex}}"></span>
+            <span class="swatch-name">{{.Name}}</span>
+          </label>
+          {{end}}
+        </div>
+      </fieldset>
+      <button type="submit" class="btn btn-accent btn-block">Save Guild</button>
+    </form>
+    <form method="post" action="/subjects/{{.Subject.ID}}" class="danger-zone danger-zone-light" data-confirm-form="Delete this guild? Quests and campaigns stay, but lose this tag.">
+      <input type="hidden" name="action" value="delete">
+      <button type="submit" class="btn btn-danger btn-block">Delete Guild</button>
+    </form>
+  </aside>
+</div>
+{{end}}

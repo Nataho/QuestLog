@@ -1,0 +1,74 @@
+{{define "content"}}
+<nav class="crumbs"><a href="/projects">← Campaigns</a></nav>
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Campaign{{if .Project.IsArchived}} · Archived{{end}}</p>
+    <h1>{{.Project.Title}}</h1>
+    <div class="quest-meta">
+      <span class="pill pill-due">{{if .Project.DueDate}}Due {{day (sd .Project.DueDate)}}{{else}}No due date{{end}}</span>
+      {{range .Project.Subjects}}<a class="pill pill-subject" href="/subjects/{{.ID}}" style="--dot: {{.Color}}"><span class="dot"></span>{{.Code}}</a>{{end}}
+    </div>
+  </div>
+  <div class="head-actions">
+    <a class="btn btn-accent" href="/tasks/new?project={{.Project.ID}}">+ Log Quest</a>
+    <form method="post" action="/projects/{{.Project.ID}}" class="inline-form">
+      {{if .Project.IsArchived}}<input type="hidden" name="action" value="unarchive"><button type="submit" class="btn btn-dark-quiet">Unarchive</button>{{else}}<input type="hidden" name="action" value="archive"><button type="submit" class="btn btn-dark-quiet">Archive</button>{{end}}
+    </form>
+  </div>
+</header>
+
+<section class="panel panel-light progress-panel">
+  <div class="progress-row"><strong>{{.Project.Progress}}%</strong> complete <span class="muted">· {{.Project.ClearedTasks}}/{{.Project.TotalTasks}} quests cleared</span></div>
+  <div class="progress"><div class="progress-fill" style="width: {{.Project.Progress}}%"></div></div>
+</section>
+
+{{if .Project.DescriptionMD}}
+<section class="panel panel-light prose-panel">
+  <div class="prose">{{md .Project.DescriptionMD}}</div>
+</section>
+{{end}}
+
+{{if .Overdue}}
+<section class="panel panel-dark">
+  <div class="section-head"><h2>Overdue Quests</h2><span class="count count-warn">{{len .Overdue}}</span></div>
+  <div class="card-list">{{range .Overdue}}{{template "taskcard" .}}{{end}}</div>
+</section>
+{{end}}
+
+<section class="panel panel-light">
+  <div class="section-head"><h2>Open Quests</h2><span class="count">{{len .Open}}</span></div>
+  {{if .Open}}
+  <div class="card-list">{{range .Open}}{{template "taskcard" .}}{{end}}</div>
+  {{else}}
+  <p class="empty">No open quests in this campaign. <a href="/tasks/new?project={{.Project.ID}}">Log one</a>.</p>
+  {{end}}
+</section>
+
+<details class="panel panel-dark" {{if .Cleared}}open{{end}}>
+  <summary class="section-head"><h2>Cleared Quests</h2><span class="count count-done">{{len .Cleared}}</span></summary>
+  {{if .Cleared}}<div class="card-list">{{range .Cleared}}{{template "taskcard" .}}{{end}}</div>{{else}}<p class="empty">Nothing cleared in this campaign yet.</p>{{end}}
+</details>
+
+<aside class="panel panel-light form-panel project-edit-panel">
+  <h2>Edit Campaign</h2>
+  {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+  <form method="post" action="/projects/{{.Project.ID}}" class="stack">
+    <input type="hidden" name="action" value="save">
+    <label class="field">Title <input type="text" name="title" value="{{.Form.Title}}" required maxlength="200"></label>
+    <label class="field">Brief <span class="hint">Markdown supported</span><textarea name="description_md" rows="5">{{.Form.DescriptionMD}}</textarea></label>
+    <div class="form-grid">
+      <label class="field">Due date <input type="date" name="due_date" value="{{.Form.DueDate}}"></label>
+      <label class="field">Sort order <input type="number" name="sort_order" value="{{if .Form.SortOrder}}{{.Form.SortOrder}}{{else}}0{{end}}"></label>
+    </div>
+    <fieldset class="field-group">
+      <legend>Guilds <span class="hint">inherited by this campaign's quests</span></legend>
+      {{template "subjectChecks" (dict "Subjects" .Subjects "Form" .Form)}}
+    </fieldset>
+    <button type="submit" class="btn btn-accent">Save Campaign</button>
+  </form>
+  <form method="post" action="/projects/{{.Project.ID}}" class="danger-zone danger-zone-light" data-confirm-form="Delete this campaign? Its quests stay in your Quest Log without a campaign.">
+    <input type="hidden" name="action" value="delete">
+    <button type="submit" class="btn btn-danger btn-block">Delete Campaign</button>
+  </form>
+</aside>
+{{end}}

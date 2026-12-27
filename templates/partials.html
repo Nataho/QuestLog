@@ -1,0 +1,101 @@
+{{define "taskcard"}}
+<article class="quest-card {{if .CompletedAt}}is-cleared{{end}}" data-task-card="{{.ID}}" data-task-id="{{.ID}}" data-due-label="{{.DueHint}}">
+  <div class="quest-check">
+    {{if .Stages}}
+    <div class="quest-objectives">
+      {{range .Stages}}
+      <label class="objective-check">
+        <input type="checkbox" class="stage-toggle" data-stage-id="{{.ID}}" data-task-id="{{$.ID}}" {{if .IsDone}}checked{{end}}>
+        <span class="objective-title">{{.Title}}</span>
+      </label>
+      {{end}}
+    </div>
+    {{else}}
+    <label class="clear-check">
+      <input type="checkbox" class="task-complete" data-task-id="{{$.ID}}" {{if .CompletedAt}}checked{{end}}>
+      <span>Clear Quest</span>
+    </label>
+    {{end}}
+  </div>
+  <div class="quest-body">
+    <h3 class="quest-title"><a href="/tasks/{{.ID}}">{{.Title}}</a></h3>
+    <div class="quest-meta">
+      {{if .CompletedAt}}
+      <span class="pill pill-done">{{.CompletedHint}}</span>
+      {{else}}
+      <span class="pill pill-due {{if .Overdue}}pill-overdue{{end}}">{{.DueHint}}</span>
+      {{end}}
+      {{if .ProjectID}}<a class="pill pill-campaign" href="/projects/{{.ProjectID}}">{{.ProjectTitle}}</a>{{end}}
+      {{range .Direct}}<a class="pill pill-subject" href="/tasks?subject={{.ID}}" style="--dot: {{.Color}}" title="{{.Name}}"><span class="dot"></span>{{.Code}}</a>{{end}}
+      {{range .Inherited}}<a class="pill pill-subject pill-inherited" href="/tasks?subject={{.ID}}" style="--dot: {{.Color}}" title="Inherited from campaign: {{.Name}}"><span class="dot"></span>{{.Code}}<span class="inherit-mark" aria-hidden="true">↳</span></a>{{end}}
+      {{if .ScheduledDate}}<span class="meta-note">Planned {{day (sd .ScheduledDate)}}</span>{{end}}
+    </div>
+  </div>
+  {{if .Stages}}
+  <div class="quest-progress">
+    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{.Total}}" aria-valuenow="{{.Done}}" aria-label="Objective progress"><div class="progress-fill" data-progress-fill style="width: {{.Percent}}%"></div></div>
+    <span class="progress-text" data-progress-text>{{.Done}}/{{.Total}} Objectives</span>
+  </div>
+  {{end}}
+</article>
+{{end}}
+
+{{define "subjectChecks"}}
+<div class="checks">
+  {{range .Subjects}}
+  <label class="check-pill"><input type="checkbox" name="subject_ids" value="{{.ID}}" {{if $.Form.HasSubject .ID}}checked{{end}}><span class="dot" style="--dot: {{.Color}}"></span>{{.Code}}{{if .IsArchived}} <em>(archived)</em>{{end}}</label>
+  {{else}}
+  <p class="muted">No guilds yet. <a href="/subjects">Create a guild</a> first.</p>
+  {{end}}
+</div>
+{{end}}
+
+{{define "timetable"}}
+<div class="timetable" data-timetable data-default-day="{{.TodayWeekday}}">
+  <div class="day-tabs" role="tablist" aria-label="Choose a day">
+    {{range .TT.Days}}<button type="button" class="day-tab{{if eq .Token $.TodayWeekday}} is-active{{end}}" role="tab" data-day-tab="{{.Token}}">{{.Short}}</button>{{end}}
+  </div>
+  <div class="tt-scroll">
+    <div class="tt-grid" style="--hours: {{len .TT.Hours}}">
+      <div class="tt-axis" aria-hidden="true">
+        <div class="tt-corner"></div>
+        {{range .TT.Hours}}<div class="tt-hour-label">{{printf "%02d:00" .}}</div>{{end}}
+      </div>
+      {{range .TT.Days}}
+      <div class="tt-col{{if eq .Token $.TodayWeekday}} is-today{{end}}" data-day-col="{{.Token}}">
+        <div class="tt-col-head">{{.Short}}</div>
+        <div class="tt-col-body">
+          {{range .Blocks}}
+          <div class="tt-block{{if .Overlaps}} tt-overlap{{end}}" style="top: {{.TopPct}}%; height: {{.HeightPct}}%; left: {{.LeftPct}}%; width: {{.WidthPct}}%; --dot: {{if .SubjectColor}}{{.SubjectColor}}{{else}}#6E7781{{end}}" title="{{.StartTime}}–{{.EndTime}} {{.Title}}">
+            <span class="tt-block-time">{{.StartTime}}–{{.EndTime}}</span>
+            <span class="tt-block-title">{{if .SubjectCode}}[{{.SubjectCode}}] {{end}}{{.Title}}</span>
+            {{if .Location}}<span class="tt-block-loc">{{.Location}}</span>{{end}}
+          </div>
+          {{end}}
+        </div>
+      </div>
+      {{end}}
+    </div>
+  </div>
+  <div class="tt-agenda">
+    {{range .TT.Days}}
+    <div class="agenda-panel{{if eq .Token $.TodayWeekday}} is-active{{end}}" data-day-panel="{{.Token}}">
+      <h3 class="agenda-day">{{.Long}}</h3>
+      {{if .Agenda}}
+      <ul class="agenda-list">
+        {{range .Agenda}}
+        <li class="agenda-item{{if .Overlaps}} tt-overlap{{end}}" style="--dot: {{if .SubjectColor}}{{.SubjectColor}}{{else}}#6E7781{{end}}">
+          <span class="agenda-time">{{.StartTime}}–{{.EndTime}}</span>
+          <span class="agenda-title">{{if .SubjectCode}}[{{.SubjectCode}}] {{end}}{{.Title}}</span>
+          {{if .Location}}<span class="agenda-loc">{{.Location}}</span>{{end}}
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="empty">No classes scheduled.</p>
+      {{end}}
+    </div>
+    {{end}}
+  </div>
+</div>
+{{end}}

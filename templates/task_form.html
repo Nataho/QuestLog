@@ -1,0 +1,125 @@
+{{define "content"}}
+<nav class="crumbs"><a href="/tasks">← Quest Log</a></nav>
+<header class="page-head">
+  <div>
+    <p class="eyebrow">{{if .IsNew}}New Quest{{else}}Quest{{if .Task.CompletedAt}} · Cleared{{end}}{{end}}</p>
+    <h1>{{if .IsNew}}Log a Quest{{else}}{{.Task.Title}}{{end}}</h1>
+    {{if not .IsNew}}
+    <div class="quest-meta">
+      <span class="pill {{if .Task.CompletedAt}}pill-done{{else if .Task.Overdue}}pill-overdue{{else}}pill-due{{end}}">{{if .Task.CompletedAt}}{{.Task.CompletedHint}}{{else if .Task.Overdue}}{{.Task.OverdueLabel}}{{else}}{{.Task.DueHint}}{{end}}</span>
+      {{if .Task.ProjectID}}<a class="pill pill-campaign" href="/projects/{{.Task.ProjectID}}">{{.Task.ProjectTitle}}</a>{{end}}
+      {{range .Task.Direct}}<a class="pill pill-subject" href="/subjects/{{.ID}}" style="--dot: {{.Color}}"><span class="dot"></span>{{.Code}}</a>{{end}}
+      {{range .Task.Inherited}}<a class="pill pill-subject pill-inherited" href="/subjects/{{.ID}}" style="--dot: {{.Color}}" title="Inherited from campaign"><span class="dot"></span>{{.Code}}<span class="inherit-mark" aria-hidden="true">↳</span></a>{{end}}
+    </div>
+    {{end}}
+  </div>
+</header>
+
+{{if not .IsNew}}
+<section class="panel panel-light" id="objectives">
+  <div class="section-head">
+    <h2>Objectives</h2>
+    <span class="progress-text" data-objective-status>{{if .Task.Total}}{{.Task.Done}}/{{.Task.Total}} Objectives{{else}}No objectives{{end}}</span>
+  </div>
+  {{if .Task.Stages}}
+  <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{.Task.Total}}" aria-valuenow="{{.Task.Done}}" aria-label="Objective progress"><div class="progress-fill" data-progress-fill style="width: {{.Task.Percent}}%"></div></div>
+  <ul class="objective-list">
+    {{range .Task.Stages}}
+    <li class="objective-row" data-stage-row="{{.ID}}">
+      <form method="post" action="/tasks/{{$.Task.ID}}" class="objective-toggle-form">
+        <input type="hidden" name="action" value="stage_toggle">
+        <input type="hidden" name="stage_id" value="{{.ID}}">
+        <input type="hidden" name="is_done" value="{{if .IsDone}}false{{else}}true{{end}}">
+        <label class="objective-check">
+          <input type="checkbox" class="stage-toggle" data-stage-id="{{.ID}}" data-task-id="{{$.Task.ID}}" {{if .IsDone}}checked{{end}}>
+          <span class="objective-title">{{.Title}}</span>
+        </label>
+        <button type="submit" class="visually-hidden">Toggle objective</button>
+      </form>
+      <form method="post" action="/tasks/{{$.Task.ID}}" class="inline-form" data-confirm-form="Delete this objective?">
+        <input type="hidden" name="action" value="stage_delete">
+        <input type="hidden" name="stage_id" value="{{.ID}}">
+        <button type="submit" class="btn btn-small btn-danger-quiet">Delete</button>
+      </form>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="muted">Add objectives to break this quest into steps. With no objectives, clear it with one click on the Quest Board — or right here.</p>
+  <form method="post" action="/tasks/{{.Task.ID}}" class="inline-form">
+    <input type="hidden" name="action" value="complete">
+    <input type="hidden" name="completed" value="{{if .Task.CompletedAt}}false{{else}}true{{end}}">
+    <button type="submit" class="btn btn-accent">{{if .Task.CompletedAt}}Reopen Quest{{else}}Clear Quest{{end}}</button>
+  </form>
+  {{end}}
+  <form method="post" action="/tasks/{{.Task.ID}}" class="inline-add">
+    <input type="hidden" name="action" value="stage_add">
+    <label class="field grow">Add Objective
+      <input type="text" name="stage_title" maxlength="200" required placeholder="e.g. Outline chapter 4">
+    </label>
+    <button type="submit" class="btn btn-accent">Add Objective</button>
+  </form>
+</section>
+{{end}}
+
+<form method="post" action="{{if .IsNew}}/tasks/new{{else}}/tasks/{{.Task.ID}}{{end}}" class="panel panel-light stack task-form">
+  <input type="hidden" name="action" value="save">
+  <h2>Quest Details</h2>
+  {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+  <label class="field">Title
+    <input type="text" name="title" value="{{.Form.Title}}" required maxlength="200" placeholder="e.g. Problem set 3">
+  </label>
+  <label class="field">Description <span class="hint">Markdown supported</span>
+    <textarea name="description_md" rows="6" placeholder="Notes, links, requirements…">{{.Form.DescriptionMD}}</textarea>
+  </label>
+  <div class="form-grid">
+    <label class="field">Campaign
+      <select name="project_id">
+        <option value="">No campaign</option>
+        {{range .Campaigns}}<option value="{{.ID}}" {{if eq $.Form.ProjectID (printf "%d" .ID)}}selected{{end}}>{{.Title}}{{if .IsArchived}} (archived){{end}}</option>{{end}}
+      </select>
+    </label>
+    <label class="field">Scheduled date <span class="hint">when you'll tackle it</span>
+      <input type="date" name="scheduled_date" value="{{.Form.ScheduledDate}}">
+    </label>
+    <label class="field">Due date
+      <input type="date" name="due_date" value="{{.Form.DueDate}}">
+    </label>
+    <label class="field">Sort order
+      <input type="number" name="sort_order" value="{{if .Form.SortOrder}}{{.Form.SortOrder}}{{else}}0{{end}}">
+    </label>
+  </div>
+  <fieldset class="field-group">
+    <legend>Guilds <span class="hint">directly on this quest</span></legend>
+    {{template "subjectChecks" (dict "Subjects" .Subjects "Form" .Form)}}
+  </fieldset>
+  {{if and (not .IsNew) .Task.Inherited}}
+  <div class="inherited-note">
+    <strong>Inherited from campaign:</strong>
+    {{range .Task.Inherited}}<span class="pill pill-subject pill-inherited" style="--dot: {{.Color}}"><span class="dot"></span>{{.Code}}<span class="inherit-mark" aria-hidden="true">↳</span></span> {{end}}
+    <span class="muted">Edit the Campaign to change these.</span>
+  </div>
+  {{end}}
+  <div class="form-actions">
+    <button type="submit" class="btn btn-accent">{{if .IsNew}}Create Quest{{else}}Save Quest{{end}}</button>
+    {{if .IsNew}}<a class="btn btn-quiet" href="/tasks">Cancel</a>{{end}}
+  </div>
+</form>
+
+{{if not .IsNew}}
+{{if .Task.DescriptionMD}}
+<section class="panel panel-light prose-panel">
+  <h2>Description Preview</h2>
+  <div class="prose">{{md .Task.DescriptionMD}}</div>
+</section>
+{{end}}
+<form method="post" action="/tasks/{{.Task.ID}}" class="danger-zone panel panel-dark" data-confirm-form="Delete this quest and all its objectives?">
+  <input type="hidden" name="action" value="delete">
+  <div>
+    <strong>Delete Quest</strong>
+    <p class="muted">This removes the quest and its objectives permanently.</p>
+  </div>
+  <button type="submit" class="btn btn-danger">Delete Quest</button>
+</form>
+{{end}}
+{{end}}
