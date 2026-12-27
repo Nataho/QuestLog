@@ -52,8 +52,9 @@ go build -o questlog .        # native binary
 | :--- | :--- | :--- |
 | `PORT` | `8080` | HTTP listen port |
 | `DB_PATH` | `./data/questlog.db` | SQLite file (WAL). Parent directories are created automatically |
-| `BASE_URL` | — | Public origin, e.g. `https://questlog.example.ts.net`. When it starts with `https://`, session cookies get `Secure` and requests receive HSTS. It is also trusted by the cross-origin protection layer |
-| `SECURE_COOKIES` | derived | `true`/`false` override for the session cookie's `Secure` flag (defaults to `BASE_URL` starting with `https://`) |
+| `PUBLIC_URL` | — | Optional public HTTPS origin (Tailscale Funnel or reverse proxy), e.g. `https://questlog.example.ts.net`. Requests for that host are treated as HTTPS (`Secure` cookies + HSTS) and the origin is trusted by cross-origin protection. Local access via `http://homedroid:4321`, `http://localhost:4321`, or the phone IP works without it |
+| `BASE_URL` | — | Legacy alias for the same trusted-origin setting (e.g. `http://homedroid:4321` when a reverse proxy fronts it). It no longer forces `Secure` cookies globally |
+| `SECURE_COOKIES` | per-request | `true`/`false` override for the session cookie's `Secure` flag. Unset = `Secure` only when the request actually arrived over HTTPS (TLS, `X-Forwarded-Proto: https`, or the `PUBLIC_URL` host) |
 | `CREATE_INVITE` | — | `1`/`true` prints a fresh Guild Invite and exits (same as `-create-invite`) |
 | `ARGON2_MEMORY_KB` | `65536` | Argon2id memory cost in KiB; lower it if the phone CPU/RAM struggles |
 | `ARGON2_ITERATIONS` | `3` | Argon2id iterations |
@@ -93,13 +94,16 @@ Import each into a **dedicated secondary calendar** using desktop Google Calenda
 
    ```bash
    DB_PATH=/srv/questlog-data/questlog.db
-   BASE_URL=https://<your-funnel-host>
    PORT=<port assigned by Homedroid>
+   # Only once Funnel/reverse-proxy HTTPS is configured (use the real hostname):
+   # PUBLIC_URL=https://<your-funnel-host>.ts.net
    ```
+
+   Leave URL settings out for local access: `http://homedroid:<port>`, `http://localhost:<port>`, and `http://<phone-ip>:<port>` all work. Session cookies are marked `Secure` only on requests that actually arrive over HTTPS, so the same deployment serves local HTTP and Funnel HTTPS side by side.
 
 4. Run `./questlog` as the start command (with the Go toolchain available in the Alpine image if Homedroid builds from source; otherwise ship the prebuilt binary).
 5. Bootstrap the first invite on the phone: `DB_PATH=/srv/questlog-data/questlog.db ./questlog -create-invite` (or set `CREATE_INVITE=1` for one start, which prints the code to the service log and exits).
-6. Put the deployment behind **Tailscale Funnel** only; QuestLog is not hardened for a plain public internet port.
+6. Put the deployment behind **Tailscale Funnel** only; QuestLog is not hardened for a plain public internet port. When Funnel is forwarding to the app port, set `PUBLIC_URL` to the real `https://…` hostname and restart.
 
 **Push webhook:** Homedroid's deploy webhook is `POST /hooks/github/<app>` with `Content-Type: application/json`, verified through the `X-Hub-Signature-256` header and the configured webhook secret, accepting `push` events only. Configure it in the Homedroid deployment settings — QuestLog itself does not implement the hook.
 

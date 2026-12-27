@@ -176,6 +176,15 @@ func (e *testEnv) seedUser(username, tz string, admin bool) *User {
 	return u
 }
 
+func findSessionCookie(resp *http.Response) *http.Cookie {
+	for _, c := range resp.Cookies() {
+		if c.Name == "questlog_session" {
+			return c
+		}
+	}
+	return nil
+}
+
 func mustStatus(t *testing.T, resp *http.Response, want int, body string) {
 	t.Helper()
 	if resp.StatusCode != want {

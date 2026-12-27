@@ -17,6 +17,7 @@ import (
 func main() {
 	port := envOr("PORT", "8080")
 	dbPath := envOr("DB_PATH", "./data/questlog.db")
+	publicURL := strings.TrimSpace(os.Getenv("PUBLIC_URL"))
 	baseURL := strings.TrimSpace(os.Getenv("BASE_URL"))
 	createInviteFlag := flag.Bool("create-invite", false, "create a Guild Invite code, print it, and exit")
 	inviteUses := flag.Int("invite-uses", 1, "max uses for -create-invite")
@@ -56,6 +57,7 @@ func main() {
 	}
 
 	app, err := newApp(db, Config{
+		PublicURL:     publicURL,
 		BaseURL:       baseURL,
 		SecureCookies: secureCookies,
 		ArgonMemoryKB: memKB,

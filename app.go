@@ -10,6 +10,7 @@ import (
 	"html/template"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -30,34 +31,116 @@ var staticFS embed.FS
 const maxBodyBytes = 1 << 20 // 1 MiB
 
 type App struct {
-	db            *DB
-	sm            *scs.SessionManager
-	store         *sqliteSessionStore
-	templates     map[string]*template.Template
-	md            *Markdown
-	now           func() time.Time
-	hashParams    *argon2id.Params
-	secureCookies bool
-	baseURL       string
-	limiter       *loginLimiter
-	logger        *log.Logger
-	static        http.Handler
+	db             *DB
+	sm             *scs.SessionManager
+	store          *sqliteSessionStore
+	templates      map[string]*template.Template
+	md             *Markdown
+	now            func() time.Time
+	hashParams     *argon2id.Params
+	secureOverride *bool
+	publicOrigins  []string
+	publicHosts    map[string]bool
+	limiter        *loginLimiter
+	logger         *log.Logger
+	static         http.Handler
 }
 
 type Config struct {
-	BaseURL       string
+	// PublicURL is the optional public HTTPS origin (e.g. a Tailscale Funnel
+	// hostname). Requests to that host are treated as HTTPS and the origin is
+	// trusted for CSRF checks. Local HTTP access works without it.
+	PublicURL string
+	// BaseURL is the legacy name for the same setting; if both are set, both
+	// origins are trusted.
+	BaseURL string
+	// SecureCookies forces the session cookie Secure flag on (true) or off
+	// (false); nil means decide per request from the actual protocol.
 	SecureCookies *bool
 	ArgonMemoryKB uint32
 	ArgonIters    uint32
 }
 
+// hostKey normalizes a Host header or URL host for comparison, dropping
+// trailing dots and default HTTP/HTTPS ports.
+func hostKey(hostport string) string {
+	hostport = strings.ToLower(strings.TrimSpace(hostport))
+	if hostport == "" {
+		return ""
+	}
+	if h, p, err := net.SplitHostPort(hostport); err == nil {
+		h = strings.TrimSuffix(h, ".")
+		if p == "80" || p == "443" {
+			return h
+		}
+		return net.JoinHostPort(h, p)
+	}
+	return strings.TrimSuffix(strings.Trim(hostport, "[]"), ".")
+}
+
+// parseOrigin validates an http(s) origin and returns its canonical origin,
+// normalized host key, and whether it is HTTPS.
+func parseOrigin(raw string) (origin, host string, https bool, ok bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", "", false, false
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.User != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", "", false, false
+	}
+	if strings.ContainsAny(u.Host, "<>\"'\\ \t\r\n") || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return "", "", false, false
+	}
+	hostname := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	if hostname == "" {
+		return "", "", false, false
+	}
+	https = u.Scheme == "https"
+	port := u.Port()
+	host = hostKey(u.Host)
+	originHost := hostname
+	if strings.Contains(hostname, ":") {
+		originHost = "[" + hostname + "]"
+	}
+	origin = u.Scheme + "://" + originHost
+	if port != "" && !((https && port == "443") || (!https && port == "80")) {
+		origin += ":" + port
+	}
+	return origin, host, https, true
+}
+
 func newApp(db *DB, cfg Config) (*App, error) {
 	a := &App{
-		db:      db,
-		md:      newMarkdown(),
-		now:     time.Now,
-		logger:  log.New(os.Stderr, "questlog: ", log.LstdFlags),
-		baseURL: strings.TrimRight(cfg.BaseURL, "/"),
+		db:             db,
+		md:             newMarkdown(),
+		now:            time.Now,
+		logger:         log.New(os.Stderr, "questlog: ", log.LstdFlags),
+		secureOverride: cfg.SecureCookies,
+		publicHosts:    map[string]bool{},
+	}
+	for _, raw := range []string{cfg.PublicURL, cfg.BaseURL} {
+		if strings.TrimSpace(raw) == "" {
+			continue
+		}
+		origin, host, https, ok := parseOrigin(raw)
+		if !ok {
+			a.logger.Printf("ignoring invalid PUBLIC_URL/BASE_URL %q", raw)
+			continue
+		}
+		duplicate := false
+		for _, existing := range a.publicOrigins {
+			if existing == origin {
+				duplicate = true
+				break
+			}
+		}
+		if !duplicate {
+			a.publicOrigins = append(a.publicOrigins, origin)
+		}
+		if https {
+			a.publicHosts[host] = true
+		}
 	}
 	params := *argon2id.DefaultParams
 	if cfg.ArgonMemoryKB >= 8*1024 {
@@ -68,11 +151,6 @@ func newApp(db *DB, cfg Config) (*App, error) {
 	}
 	a.hashParams = &params
 
-	a.secureCookies = strings.HasPrefix(a.baseURL, "https://")
-	if cfg.SecureCookies != nil {
-		a.secureCookies = *cfg.SecureCookies
-	}
-
 	a.store = &sqliteSessionStore{db: db.write}
 	a.sm = scs.New()
 	a.sm.Store = a.store
@@ -82,7 +160,9 @@ func newApp(db *DB, cfg Config) (*App, error) {
 	a.sm.Cookie.HttpOnly = true
 	a.sm.Cookie.Persist = true
 	a.sm.Cookie.SameSite = http.SameSiteLaxMode
-	a.sm.Cookie.Secure = a.secureCookies
+	// SCS's Secure flag is global; leave it off here and add "; Secure" per
+	// response in sessionCookies when the request actually arrived over HTTPS.
+	a.sm.Cookie.Secure = false
 	a.limiter = newLoginLimiter(15*time.Minute, 5, 50)
 
 	a.templates = map[string]*template.Template{}
@@ -122,10 +202,8 @@ func (a *App) Handler() http.Handler {
 	mux := a.routes()
 
 	cop := http.NewCrossOriginProtection()
-	if a.baseURL != "" {
-		if u, err := url.Parse(a.baseURL); err == nil && u.Scheme != "" && u.Host != "" {
-			_ = cop.AddTrustedOrigin(u.Scheme + "://" + u.Host)
-		}
+	for _, origin := range a.publicOrigins {
+		_ = cop.AddTrustedOrigin(origin)
 	}
 	cop.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") {
@@ -138,6 +216,9 @@ func (a *App) Handler() http.Handler {
 	var h http.Handler = mux
 	h = a.loadUser(h)
 	h = a.sm.LoadAndSave(h)
+	// sessionCookies must wrap LoadAndSave from the outside: SCS writes the
+	// Set-Cookie header into the ResponseWriter it was given.
+	h = a.sessionCookies(h)
 	h = maxBody(h)
 	h = cop.Handler(h)
 	h = a.recoverPanics(h)
@@ -214,10 +295,73 @@ func (a *App) requestIsHTTPS(r *http.Request) bool {
 	if r.TLS != nil {
 		return true
 	}
-	if strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+	proto := r.Header.Get("X-Forwarded-Proto")
+	if i := strings.IndexByte(proto, ','); i >= 0 {
+		proto = proto[:i]
+	}
+	if strings.EqualFold(strings.TrimSpace(proto), "https") {
 		return true
 	}
-	return strings.HasPrefix(a.baseURL, "https://")
+	return a.publicHosts[hostKey(r.Host)]
+}
+
+func (a *App) cookieSecure(r *http.Request) bool {
+	if a.secureOverride != nil {
+		return *a.secureOverride
+	}
+	return a.requestIsHTTPS(r)
+}
+
+// secureCookieWriter appends "; Secure" to Set-Cookie headers on responses to
+// HTTPS requests, before the headers are flushed.
+type secureCookieWriter struct {
+	http.ResponseWriter
+	secure      bool
+	wroteHeader bool
+}
+
+func withSecureAttr(cookie string) string {
+	for _, part := range strings.Split(cookie, ";") {
+		if strings.EqualFold(strings.TrimSpace(part), "secure") {
+			return cookie
+		}
+	}
+	return cookie + "; Secure"
+}
+
+func (w *secureCookieWriter) WriteHeader(code int) {
+	if !w.wroteHeader {
+		w.wroteHeader = true
+		if w.secure {
+			h := w.ResponseWriter.Header()
+			if cookies := h.Values("Set-Cookie"); len(cookies) > 0 {
+				h.Del("Set-Cookie")
+				for _, c := range cookies {
+					h.Add("Set-Cookie", withSecureAttr(c))
+				}
+			}
+		}
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *secureCookieWriter) Write(b []byte) (int, error) {
+	if !w.wroteHeader {
+		w.WriteHeader(http.StatusOK)
+	}
+	return w.ResponseWriter.Write(b)
+}
+
+func (w *secureCookieWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+// sessionCookies marks session cookies Secure per request so the same
+// deployment works over local HTTP and HTTPS (Funnel/reverse proxy).
+func (a *App) sessionCookies(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(&secureCookieWriter{ResponseWriter: w, secure: a.cookieSecure(r)}, r)
+	})
 }
 
 func (a *App) securityHeaders(next http.Handler) http.Handler {

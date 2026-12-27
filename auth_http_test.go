@@ -183,21 +183,34 @@ func TestLoginLogoutCookiesAndRateLimit(t *testing.T) {
 		t.Fatalf("after logout, / landed on %s, want /login", resp.Request.URL.Path)
 	}
 
-	// Secure cookie when HTTPS is configured.
-	httpsEnv := newTestEnvWithConfig(t, Config{BaseURL: "https://questlog.example.ts.net", ArgonMemoryKB: 8 * 1024, ArgonIters: 1})
+	// Cookies are Secure only when the request itself is HTTPS.
+	httpsEnv := newTestEnvWithConfig(t, Config{PublicURL: "https://questlog.example.ts.net", ArgonMemoryKB: 8 * 1024, ArgonIters: 1})
 	httpsEnv.seedUser("secureuser", "Asia/Manila", false)
 	c := httpsEnv.newClient()
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	// Plain HTTP to the local host stays non-Secure even with a public HTTPS origin configured.
 	resp, body = httpsEnv.postForm(c, "/login", url.Values{"username": {"secureuser"}, "password": {"password123"}})
 	mustStatus(t, resp, http.StatusSeeOther, body)
-	foundSecure := false
-	for _, ck := range resp.Cookies() {
-		if ck.Name == "questlog_session" && ck.Secure {
-			foundSecure = true
-		}
+	ck := findSessionCookie(resp)
+	if ck == nil || ck.Secure {
+		t.Fatalf("plain HTTP login cookie = %+v, want non-Secure session cookie", ck)
 	}
-	if !foundSecure {
-		t.Fatal("expected Secure session cookie when BASE_URL is https")
+	if hsts := resp.Header.Get("Strict-Transport-Security"); hsts != "" {
+		t.Fatalf("plain HTTP response should not send HSTS, got %q", hsts)
+	}
+	// Behind Funnel / reverse proxy: X-Forwarded-Proto https marks the cookie Secure and sends HSTS.
+	c2 := httpsEnv.newClient()
+	c2.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	loginBody := url.Values{"username": {"secureuser"}, "password": {"password123"}}.Encode()
+	resp, body = httpsEnv.request(c2, http.MethodPost, "/login", strings.NewReader(loginBody), "application/x-www-form-urlencoded",
+		map[string]string{"X-Forwarded-Proto": "https"})
+	mustStatus(t, resp, http.StatusSeeOther, body)
+	ck = findSessionCookie(resp)
+	if ck == nil || !ck.Secure {
+		t.Fatalf("forwarded HTTPS login cookie = %+v, want Secure session cookie", ck)
+	}
+	if hsts := resp.Header.Get("Strict-Transport-Security"); hsts != "max-age=31536000; includeSubDomains" {
+		t.Fatalf("forwarded HTTPS HSTS = %q", hsts)
 	}
 }
 

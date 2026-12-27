@@ -271,24 +271,29 @@ func TestSecurityHeadersCSRFHealthAndBodyLimit(t *testing.T) {
 		t.Fatalf("oversize body status = %d body=%s", resp.StatusCode, truncate(body, 200))
 	}
 
-	// HTTPS deployment: HSTS and secure cookies.
-	httpsEnv := newTestEnvWithConfig(t, Config{BaseURL: "https://questlog.example.ts.net", ArgonMemoryKB: 8 * 1024, ArgonIters: 1})
+	// HTTPS behind Funnel/reverse proxy: HSTS and secure cookies come from the request,
+	// while plain HTTP to the local host keeps working with the same config.
+	httpsEnv := newTestEnvWithConfig(t, Config{PublicURL: "https://questlog.example.ts.net", ArgonMemoryKB: 8 * 1024, ArgonIters: 1})
 	resp, body = httpsEnv.getAnon("/healthz")
 	mustStatus(t, resp, http.StatusOK, body)
-	if got := resp.Header.Get("Strict-Transport-Security"); got != "max-age=31536000; includeSubDomains" {
-		t.Fatalf("HSTS = %q", got)
+	if got := resp.Header.Get("Strict-Transport-Security"); got != "" {
+		t.Fatalf("plain HTTP healthz should not send HSTS, got %q", got)
 	}
-	// BASE_URL origin is trusted even if host differs from the test server.
+	resp, body = httpsEnv.request(httpsEnv.newClient(), http.MethodGet, "/healthz", nil, "", map[string]string{"X-Forwarded-Proto": "https"})
+	mustStatus(t, resp, http.StatusOK, body)
+	if got := resp.Header.Get("Strict-Transport-Security"); got != "max-age=31536000; includeSubDomains" {
+		t.Fatalf("forwarded HTTPS HSTS = %q", got)
+	}
+	// PublicURL is trusted for CSRF even though the local Host differs; the local
+	// HTTP session cookie still round-trips because it is not marked Secure.
 	httpsEnv.seedUser("trusted", "Asia/Manila", false)
 	trustClient := httpsEnv.newClient()
-	trustClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	// secure cookie won't round-trip over the http test server, so use a non-secure config copy for the post-login check.
-	trustEnv := newTestEnvWithConfig(t, Config{BaseURL: "https://questlog.example.ts.net", SecureCookies: ptrBool(false), ArgonMemoryKB: 8 * 1024, ArgonIters: 1})
-	trustEnv.seedUser("trusted", "Asia/Manila", false)
-	trustClient = trustEnv.newClient()
-	resp, body = trustEnv.postForm(trustClient, "/login", url.Values{"username": {"trusted"}, "password": {"password123"}})
+	resp, body = httpsEnv.postForm(trustClient, "/login", url.Values{"username": {"trusted"}, "password": {"password123"}})
 	mustStatus(t, resp, http.StatusOK, body)
-	resp, body = trustEnv.request(trustClient, http.MethodPost, "/api/tasks/quick", strings.NewReader(`{"title":"trusted origin"}`), "application/json",
+	if resp.Request.URL.Path != "/" {
+		t.Fatalf("local login with PublicURL configured landed on %s", resp.Request.URL.Path)
+	}
+	resp, body = httpsEnv.request(trustClient, http.MethodPost, "/api/tasks/quick", strings.NewReader(`{"title":"trusted origin"}`), "application/json",
 		map[string]string{"Origin": "https://questlog.example.ts.net", "Sec-Fetch-Site": "same-site"})
 	mustStatus(t, resp, http.StatusCreated, body)
 }
