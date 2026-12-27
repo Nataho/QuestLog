@@ -1,7 +1,7 @@
 {{define "content"}}
 <section class="auth-wrap">
   <div class="auth-card surface-light auth-card-wide">
-    <p class="eyebrow">QuestLog</p>
+    <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>QuestLog</p>
     <h1>Join with a Guild Invite</h1>
     <p class="muted">QuestLog is invite-only. Enter your invite code and choose an adventurer name.</p>
     {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
@@ -28,6 +28,9 @@
       <button type="submit" class="btn btn-accent btn-block">Create Account</button>
     </form>
     <p class="auth-alt">Already an adventurer? <a href="/login">Sign in</a></p>
+  </div>
+  <div class="auth-swatches" aria-hidden="true">
+    <span class="swatch-main"></span><span class="swatch-accent"></span><span class="swatch-action"></span>
   </div>
 </section>
 {{end}}

@@ -10,7 +10,8 @@ A multi-user, self-hosted student planner that runs as a single Go binary on [Ho
 - **Objectives**: a quest with objectives is cleared exactly when every objective is done (`PATCH /api/stages/{id}` with an explicit `is_done`). Deleting the last unchecked objective auto-clears the quest. Quests without objectives use a plain checkbox (`PATCH /api/tasks/{id}/complete` with explicit `completed`).
 - **Guilds** (`/subjects`): subjects with nine curated color swatches, shown only as dots or stripes; archive, edit, delete, and per-Guild overviews.
 - **Timetable** (`/schedule`): recurring class blocks with term dates (defaults come from Outpost Settings), overlap warnings, side-by-side lanes for colliding classes, a mobile day-selector agenda, and Google Calendar-ready exports.
-- **Outpost Settings** (`/settings`): IANA timezone, default term start/end, password change, JSON backup download, and an admin-only **Guild Invites** manager.
+- **Outpost Settings** (`/settings`): IANA timezone, default term start/end, password change, JSON backup download, an admin-only **Guild Invites** manager, and per-user **Appearance** theming.
+- **Appearance** (`/settings/appearance`): the same three-colour theme system as Trackpocket — Main 60% / Accent 30% / Action 10% — with six presets (Emerald Ledger default, Midnight Cobalt, Oxblood Brass, Forest Clay, Graphite Lime, Parchment Teal), custom colour pickers, live preview, automatic contrast-derived surfaces and light/dark modes.
 - **`.ics` exports**: `/export/schedule.ics` and `/export/deadlines.ics` with strict RFC 5545 CRLF endings, no `VALARM`/`COLOR`/`CATEGORIES`, and UIDs stable across re-imports.
 - **Invite-only accounts**: Argon2id password hashes, SQLite-backed sessions (`HttpOnly`, `SameSite=Lax`, `Secure` on HTTPS), per-username and global login throttles, cross-origin protection, CSP and security headers.
 - **Single binary**: templates, static assets and SQL migrations are embedded; the only runtime state is one SQLite file.
@@ -111,7 +112,7 @@ Import each into a **dedicated secondary calendar** using desktop Google Calenda
 
 ### Backups
 
-- Per-user: **Outpost Settings → Download JSON Backup** (`GET /settings/export.json`) exports that user's guilds, campaigns, quests with objectives, and schedule blocks. It never includes password hashes.
+- Per-user: **Outpost Settings → Download JSON Backup** (`GET /settings/export.json`) exports that user's guilds, campaigns, quests with objectives, schedule blocks, and theme. It never includes password hashes.
 - Whole database: snapshot with `VACUUM INTO` (never plain `cp` in WAL mode). QuestLog includes a convenience flag:
 
   ```bash
@@ -142,6 +143,7 @@ Import each into a **dedicated secondary calendar** using desktop Google Calenda
 | `models.go` | Schema queries, board buckets, stage completion rules, progress formula |
 | `handlers_*.go` | HTML pages and JSON API handlers |
 | `ics.go` | RFC 5545 calendar generation with `golang-ical` |
+| `theme.go` | Trackpocket-style three-colour theme engine and CSS token derivation |
 | `timetable.go` | Weekly grid layout, collision detection and lanes |
 | `markdown.go` | Sanitized Markdown with hardened external links |
 | `dates.go` | Timezone-aware "today" and date helpers (with embedded `tzdata`) |

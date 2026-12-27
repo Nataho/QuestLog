@@ -37,8 +37,16 @@
   </section>
   <section class="panel panel-dark">
     <h2>Backup</h2>
-    <p class="muted">Download a JSON snapshot of your guilds, campaigns, quests (with objectives), and timetable. The server keeps its own SQLite snapshots.</p>
+    <p class="muted">Download a JSON snapshot of your guilds, campaigns, quests (with objectives), timetable, and theme. The server keeps its own SQLite snapshots.</p>
     <a class="btn btn-accent" href="/settings/export.json">Download JSON Backup</a>
+  </section>
+  <section class="panel appearance-card">
+    <div class="section-head">
+      <h2>Appearance</h2>
+      <span class="theme-dots" aria-hidden="true"><span style="background: {{.Theme.Main}}"></span><span style="background: {{.Theme.Accent}}"></span><span style="background: {{.Theme.Action}}"></span></span>
+    </div>
+    <p class="muted">Three colours, six presets, live preview. Currently using <strong>{{.ThemeName}}</strong>.</p>
+    <a class="btn btn-accent" href="/settings/appearance">Change Theme</a>
   </section>
 </div>
 {{if .User.IsAdmin}}

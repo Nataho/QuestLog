@@ -1,0 +1,143 @@
+{{define "content"}}
+<nav class="crumbs"><a href="/settings">← Outpost Settings</a></nav>
+<header class="page-head page-head--form">
+  <div>
+    <p class="eyebrow">Outpost Settings · Appearance</p>
+    <h1>Appearance</h1>
+    <p class="muted">Three colours. One calm Quest Log. Pick a preset or make it yours.</p>
+  </div>
+</header>
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+<div class="appearance-layout">
+  <form method="post" action="/settings/appearance" class="theme-form" data-theme-form>
+    <section class="panel form-panel">
+      <div class="panel-head panel-head--compact">
+        <div>
+          <h2>Presets</h2>
+          <p class="muted">Main 60%, accent 30%, call to action 10%.</p>
+        </div>
+      </div>
+      <div class="preset-grid">
+        {{range .Presets}}
+        <label class="preset-card">
+          <input type="radio" name="preset" value="{{.ID}}" data-main="{{.Main}}" data-accent="{{.Accent}}" data-action="{{.Action}}" {{if eq $.Preset .ID}}checked{{end}}>
+          <span class="preset-bars" aria-hidden="true">
+            <span style="background: {{.Main}}"></span>
+            <span style="background: {{.Accent}}"></span>
+            <span style="background: {{.Action}}"></span>
+          </span>
+          <span class="preset-copy"><strong>{{.Name}}</strong><small>{{.Tagline}}</small></span>
+          <span class="preset-check" aria-hidden="true">✓</span>
+        </label>
+        {{end}}
+        <label class="preset-card preset-card--custom">
+          <input type="radio" name="preset" value="custom" data-custom-preset {{if eq .Preset "custom"}}checked{{end}}>
+          <span class="preset-bars preset-bars--custom" aria-hidden="true">
+            <span style="background: {{.Main}}"></span>
+            <span style="background: {{.Accent}}"></span>
+            <span style="background: {{.Action}}"></span>
+          </span>
+          <span class="preset-copy"><strong>Custom</strong><small>Choose all three yourself</small></span>
+          <span class="preset-check" aria-hidden="true">✓</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="panel form-panel">
+      <div class="panel-head panel-head--compact">
+        <div>
+          <h2>Custom colours</h2>
+          <p class="muted">Select “Custom” above, then tune the three roles.</p>
+        </div>
+      </div>
+      {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+      <div class="color-grid">
+        <label class="color-field">
+          <span class="color-role"><strong>Main</strong><small>60% · background and surfaces</small></span>
+          <span class="color-input-wrap">
+            <input type="color" name="main" value="{{.Main}}" data-color-main>
+            <code data-color-main-label>{{.Main}}</code>
+          </span>
+        </label>
+        <label class="color-field">
+          <span class="color-role"><strong>Accent</strong><small>30% · navigation, highlights, progress</small></span>
+          <span class="color-input-wrap">
+            <input type="color" name="accent" value="{{.Accent}}" data-color-accent>
+            <code data-color-accent-label>{{.Accent}}</code>
+          </span>
+        </label>
+        <label class="color-field">
+          <span class="color-role"><strong>Call to action</strong><small>10% · buttons that matter</small></span>
+          <span class="color-input-wrap">
+            <input type="color" name="action" value="{{.Action}}" data-color-action>
+            <code data-color-action-label>{{.Action}}</code>
+          </span>
+        </label>
+      </div>
+      {{if .Warnings}}
+      <div class="alert alert--warning" role="status">
+        <span>{{range .Warnings}}<span>{{.}}</span> {{end}}</span>
+      </div>
+      {{end}}
+      <p class="hint">Text and surface shades are adjusted automatically for readability.</p>
+    </section>
+
+    <div class="form-actions form-actions--flat">
+      <a class="btn btn-quiet" href="/settings">Cancel</a>
+      <button class="btn btn-accent" type="submit">Save Theme</button>
+    </div>
+  </form>
+
+  <aside class="appearance-side">
+    <section class="panel preview-panel">
+      <div class="panel-head panel-head--compact">
+        <div>
+          <h2>Live preview</h2>
+          <p class="muted">This is how the interface will feel.</p>
+        </div>
+      </div>
+      <div class="theme-preview" data-theme-preview>
+        <div class="preview-topbar">
+          <span class="preview-brand"><span class="preview-mark" aria-hidden="true"></span><span>QuestLog</span></span>
+          <span class="preview-nav is-active">Board</span>
+          <span class="preview-nav">Quests</span>
+          <span class="preview-avatar" aria-hidden="true">A</span>
+        </div>
+        <div class="preview-body">
+          <span class="preview-label">Quest Board</span>
+          <strong class="preview-balance">Today<span> · 3 active</span></strong>
+          <div class="preview-actions">
+            <span class="preview-button">+ Log Quest</span>
+            <span class="preview-chip">CS 101</span>
+            <span class="preview-chip">2/4 objectives</span>
+          </div>
+          <div class="preview-card">
+            <span class="preview-row-icon" aria-hidden="true"></span>
+            <span class="preview-row-copy"><strong>Review chapter 4</strong><small>Active · Due today</small></span>
+            <span class="preview-row-amount">2/4</span>
+          </div>
+          <div class="preview-card">
+            <span class="preview-row-icon is-accent" aria-hidden="true"></span>
+            <span class="preview-row-copy"><strong>Problem set 3</strong><small>Cleared · 10:24</small></span>
+            <span class="preview-row-amount is-accent">Done</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>The 60 / 30 / 10 rule</h2>
+      <div class="split-visual" aria-hidden="true">
+        <span class="split-main" style="flex: 60"></span>
+        <span class="split-accent" style="flex: 30"></span>
+        <span class="split-action" style="flex: 10"></span>
+      </div>
+      <ul class="plain-list legend-list">
+        <li><span class="legend-dot" style="background: {{.Theme.Main}}"></span><span><strong>Main</strong> keeps the room quiet.</span></li>
+        <li><span class="legend-dot" style="background: {{.Theme.Accent}}"></span><span><strong>Accent</strong> points at what matters.</span></li>
+        <li><span class="legend-dot" style="background: {{.Theme.Action}}"></span><span><strong>Action</strong> is for the next step.</span></li>
+      </ul>
+    </section>
+  </aside>
+</div>
+{{end}}

@@ -166,7 +166,7 @@ func newApp(db *DB, cfg Config) (*App, error) {
 	a.limiter = newLoginLimiter(15*time.Minute, 5, 50)
 
 	a.templates = map[string]*template.Template{}
-	pages := []string{"login", "register", "logout", "board", "projects", "project", "tasks", "task_form", "schedule", "subjects", "subject", "settings", "error"}
+	pages := []string{"login", "register", "logout", "board", "projects", "project", "tasks", "task_form", "schedule", "subjects", "subject", "settings", "appearance", "error"}
 	funcs := template.FuncMap{
 		"md":  func(s string) template.HTML { return a.md.Render(s) },
 		"day": func(s string) string { return friendlyDayYear(s) },
@@ -277,6 +277,8 @@ func (a *App) routes() *http.ServeMux {
 
 	mux.HandleFunc("GET /settings", a.handleSettings)
 	mux.HandleFunc("POST /settings", a.handleSettingsPost)
+	mux.HandleFunc("GET /settings/appearance", a.handleAppearance)
+	mux.HandleFunc("POST /settings/appearance", a.handleAppearancePost)
 	mux.HandleFunc("GET /settings/export.json", a.handleSettingsExport)
 
 	mux.HandleFunc("GET /export/schedule.ics", a.handleExportSchedule)
@@ -441,11 +443,33 @@ type Base struct {
 	TodayLabel   string
 	TodayWeekday string
 	TZ           string
+	ThemeCSS     template.CSS
+	ThemeMode    string
+	ThemeColor   string
+	Theme        Theme
+	ThemeName    string
+}
+
+func themeDisplayName(t Theme) string {
+	if p, ok := themePresetByID(t.Preset); ok {
+		return p.Name
+	}
+	return "Custom"
 }
 
 func (a *App) base(r *http.Request, title, nav string) Base {
 	u := currentUser(r)
-	b := Base{Title: title, Nav: nav, User: u}
+	built := themeForUser(u)
+	b := Base{
+		Title:      title,
+		Nav:        nav,
+		User:       u,
+		ThemeCSS:   template.CSS(built.CSS),
+		ThemeMode:  built.Mode,
+		ThemeColor: built.Tokens["bg"],
+		Theme:      built.Theme,
+		ThemeName:  themeDisplayName(built.Theme),
+	}
 	if u != nil {
 		day := dayInfoAt(a.now(), u.Timezone)
 		b.Today = day.Today

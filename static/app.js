@@ -264,4 +264,160 @@
   if (cleared && window.matchMedia && window.matchMedia("(max-width: 768px)").matches) {
     cleared.open = false;
   }
+
+  // ---------------------------------------------------------------- appearance theme editor
+  // Live preview ported from Trackpocket's shared/theme.js three-colour engine.
+
+  function themeNormalizeHex(value) {
+    if (typeof value !== "string") return null;
+    var v = value.trim();
+    if (v.charAt(0) !== "#") v = "#" + v;
+    if (/^#[0-9a-f]{3}$/i.test(v)) {
+      v = "#" + v.slice(1).split("").map(function (c) { return c + c; }).join("");
+    }
+    return /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null;
+  }
+  function themeRgb(hex) {
+    var v = themeNormalizeHex(hex) || "#000000";
+    return { r: parseInt(v.slice(1, 3), 16), g: parseInt(v.slice(3, 5), 16), b: parseInt(v.slice(5, 7), 16) };
+  }
+  function themeMix(a, b, amount) {
+    var t = Math.max(0, Math.min(1, Number(amount) || 0));
+    var x = themeRgb(a), y = themeRgb(b);
+    return "#" + ["r", "g", "b"].map(function (k) {
+      var n = Math.max(0, Math.min(255, Math.round(x[k] + (y[k] - x[k]) * t)));
+      return n.toString(16).padStart(2, "0");
+    }).join("");
+  }
+  function themeLum(hex) {
+    var c = themeRgb(hex);
+    function ch(v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+    return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
+  }
+  function themeContrast(a, b) {
+    var la = themeLum(a), lb = themeLum(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+  function themeReadableOn(bg) {
+    return themeContrast(bg, "#f7faf8") >= themeContrast(bg, "#0b0f0d") ? "#f7faf8" : "#0b0f0d";
+  }
+  function themeEnsureContrast(fg, bg, target) {
+    var color = themeNormalizeHex(fg), background = themeNormalizeHex(bg);
+    if (!color || !background) return fg;
+    if (themeContrast(color, background) >= target) return color;
+    var direction = themeReadableOn(background);
+    for (var step = 1; step <= 20; step++) {
+      color = themeMix(fg, direction, step / 20);
+      if (themeContrast(color, background) >= target) return color;
+    }
+    return direction;
+  }
+  function themeTokens(theme) {
+    var main = themeNormalizeHex(theme.main) || "#1b1e1d";
+    var accent = themeNormalizeHex(theme.accent) || "#10b981";
+    var action = themeNormalizeHex(theme.action) || "#f59e0b";
+    var light = themeLum(main) > 0.42;
+    var direction = light ? "#101312" : "#ffffff";
+    var text = themeMix(direction, main, light ? 0.08 : 0.06);
+    var surface = themeMix(main, direction, light ? 0.035 : 0.045);
+    var surface2 = themeMix(main, direction, light ? 0.065 : 0.075);
+    var surface3 = themeMix(main, direction, light ? 0.1 : 0.11);
+    var muted = themeMix(text, main, 0.5);
+    var faint = themeMix(text, main, 0.67);
+    var line = themeMix(main, direction, light ? 0.1 : 0.105);
+    var lineStrong = themeMix(main, direction, light ? 0.16 : 0.17);
+    var accentInk = themeEnsureContrast(accent, main, 4.5);
+    var actionInk = themeEnsureContrast(action, main, 3.2);
+    var danger = light ? "#b42318" : "#f87171";
+    return {
+      "bg": main,
+      "surface": surface,
+      "surface-2": surface2,
+      "surface-3": surface3,
+      "text": text,
+      "muted": muted,
+      "faint": faint,
+      "line": line,
+      "line-strong": lineStrong,
+      "accent": accent,
+      "accent-ink": accentInk,
+      "accent-soft": themeMix(accent, main, light ? 0.88 : 0.86),
+      "accent-dim": themeMix(accent, main, 0.58),
+      "on-accent": themeReadableOn(accent),
+      "action": action,
+      "action-ink": actionInk,
+      "action-soft": themeMix(action, main, light ? 0.88 : 0.86),
+      "action-dim": themeMix(action, main, 0.58),
+      "on-action": themeReadableOn(action),
+      "danger": danger,
+      "danger-soft": themeMix(danger, main, light ? 0.88 : 0.85)
+    };
+  }
+
+  var themeForm = document.querySelector("[data-theme-form]");
+  if (themeForm) {
+    var themePreview = document.querySelector("[data-theme-preview]");
+    var presetInputs = Array.prototype.slice.call(themeForm.querySelectorAll('input[name="preset"]'));
+    var mainInput = themeForm.querySelector("[data-color-main]");
+    var accentInput = themeForm.querySelector("[data-color-accent]");
+    var actionInput = themeForm.querySelector("[data-color-action]");
+    var customPresetInput = themeForm.querySelector("[data-custom-preset]");
+    var customBars = themeForm.querySelector(".preset-bars--custom");
+    var colorLabels = {
+      main: themeForm.querySelector("[data-color-main-label]"),
+      accent: themeForm.querySelector("[data-color-accent-label]"),
+      action: themeForm.querySelector("[data-color-action-label]")
+    };
+
+    var selectedPreset = function () {
+      return presetInputs.find(function (input) { return input.checked; }) || presetInputs[0] || null;
+    };
+    var updateColorLabels = function () {
+      if (colorLabels.main && mainInput) colorLabels.main.textContent = mainInput.value;
+      if (colorLabels.accent && accentInput) colorLabels.accent.textContent = accentInput.value;
+      if (colorLabels.action && actionInput) colorLabels.action.textContent = actionInput.value;
+    };
+    var updateCustomBars = function () {
+      if (!customBars || !mainInput || !accentInput || !actionInput) return;
+      var bars = customBars.querySelectorAll("span");
+      if (bars[0]) bars[0].style.background = mainInput.value;
+      if (bars[1]) bars[1].style.background = accentInput.value;
+      if (bars[2]) bars[2].style.background = actionInput.value;
+    };
+    var updateThemePreview = function () {
+      updateColorLabels();
+      updateCustomBars();
+      if (!themePreview || !mainInput || !accentInput || !actionInput) return;
+      var preset = selectedPreset();
+      var tokens = themeTokens({
+        preset: preset ? preset.value : "custom",
+        main: mainInput.value,
+        accent: accentInput.value,
+        action: actionInput.value
+      });
+      Object.keys(tokens).forEach(function (key) {
+        themePreview.style.setProperty("--" + key, tokens[key]);
+      });
+      themePreview.style.backgroundColor = tokens.bg;
+    };
+
+    presetInputs.forEach(function (input) {
+      input.addEventListener("change", function () {
+        if (input.value !== "custom" && mainInput && accentInput && actionInput) {
+          mainInput.value = input.dataset.main;
+          accentInput.value = input.dataset.accent;
+          actionInput.value = input.dataset.action;
+        }
+        updateThemePreview();
+      });
+    });
+    [mainInput, accentInput, actionInput].forEach(function (input) {
+      if (!input) return;
+      input.addEventListener("input", function () {
+        if (customPresetInput) customPresetInput.checked = true;
+        updateThemePreview();
+      });
+    });
+    updateThemePreview();
+  }
 })();

@@ -155,7 +155,7 @@ func (a *App) handleLoginGet(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	page := LoginPage{Base: Base{Title: "Sign in", Nav: "login"}}
+	page := LoginPage{Base: a.base(r, "Sign in", "login")}
 	page.Invite = r.URL.Query().Get("invite")
 	a.renderPage(w, r, "login", page)
 }
@@ -165,7 +165,7 @@ func (a *App) handleLoginPost(w http.ResponseWriter, r *http.Request) {
 	password := r.FormValue("password")
 	now := a.now().UTC()
 
-	page := LoginPage{Base: Base{Title: "Sign in", Nav: "login"}, Username: username}
+	page := LoginPage{Base: a.base(r, "Sign in", "login"), Username: username}
 	if a.limiter.blocked(username, now) {
 		page.Error = "Too many sign-in attempts. Please wait a few minutes and try again."
 		a.renderStatus(w, r, http.StatusTooManyRequests, "login", page)
@@ -206,7 +206,7 @@ func (a *App) handleRegisterGet(w http.ResponseWriter, r *http.Request) {
 	}
 	code := strings.TrimSpace(r.URL.Query().Get("code"))
 	page := RegisterPage{
-		Base:       Base{Title: "Join with a Guild Invite", Nav: "register"},
+		Base:       a.base(r, "Join with a Guild Invite", "register"),
 		InviteCode: code,
 		Timezone:   "Asia/Manila",
 		Timezones:  commonTimezones,
@@ -232,7 +232,7 @@ func (a *App) handleRegisterPost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	page := RegisterPage{
-		Base:       Base{Title: "Join with a Guild Invite", Nav: "register"},
+		Base:       a.base(r, "Join with a Guild Invite", "register"),
 		InviteCode: code, Username: username, Email: email, Timezone: tz,
 		Timezones: commonTimezones,
 		InviteOK:  inviteUsable(a.db, code, nowStr),

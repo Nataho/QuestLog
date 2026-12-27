@@ -1,7 +1,7 @@
 {{define "content"}}
 <section class="auth-wrap">
   <div class="auth-card surface-light">
-    <p class="eyebrow">QuestLog</p>
+    <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>QuestLog</p>
     <h1>Enter the Quest Board</h1>
     <p class="muted">Sign in to your Outpost to see today's quests.</p>
     {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
@@ -15,6 +15,9 @@
       <button type="submit" class="btn btn-accent btn-block">Sign in</button>
     </form>
     <p class="auth-alt">Have a Guild Invite? <a href="/register{{if .Invite}}?code={{.Invite}}{{end}}">Join the Outpost</a></p>
+  </div>
+  <div class="auth-swatches" aria-hidden="true">
+    <span class="swatch-main"></span><span class="swatch-accent"></span><span class="swatch-action"></span>
   </div>
 </section>
 {{end}}

@@ -231,6 +231,7 @@ type exportUser struct {
 	Timezone         string  `json:"timezone"`
 	DefaultTermStart *string `json:"default_term_start"`
 	DefaultTermEnd   *string `json:"default_term_end"`
+	Theme            Theme   `json:"theme"`
 	CreatedAt        string  `json:"created_at"`
 }
 
@@ -322,6 +323,7 @@ func (a *App) handleSettingsExport(w http.ResponseWriter, r *http.Request) {
 			Timezone:         fresh.Timezone,
 			DefaultTermStart: fresh.DefaultTermStart,
 			DefaultTermEnd:   fresh.DefaultTermEnd,
+			Theme:            themeForUser(fresh).Theme,
 			CreatedAt:        fresh.CreatedAt,
 		},
 		Subjects:      []exportSubject{},

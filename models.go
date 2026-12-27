@@ -25,6 +25,7 @@ type User struct {
 	DefaultTermStart *string
 	DefaultTermEnd   *string
 	CreatedAt        string
+	Theme            string
 }
 
 type InviteCode struct {
@@ -197,13 +198,13 @@ func likeEscape(s string) string {
 
 // ---------------------------------------------------------------- users
 
-const userCols = `id, username, COALESCE(email, ''), password_hash, timezone, is_admin, default_term_start, default_term_end, created_at`
+const userCols = `id, username, COALESCE(email, ''), password_hash, timezone, is_admin, default_term_start, default_term_end, created_at, COALESCE(theme, '')`
 
 func scanUser(row interface{ Scan(dest ...any) error }) (*User, error) {
 	var u User
 	var admin int
 	var tstart, tend sql.NullString
-	if err := row.Scan(&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.Timezone, &admin, &tstart, &tend, &u.CreatedAt); err != nil {
+	if err := row.Scan(&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.Timezone, &admin, &tstart, &tend, &u.CreatedAt, &u.Theme); err != nil {
 		return nil, err
 	}
 	u.IsAdmin = admin != 0
@@ -236,6 +237,17 @@ func updateUserProfile(db *DB, userID int64, tz string, termStart, termEnd *stri
 	_, err := db.write.Exec(`UPDATE users SET timezone = ?, default_term_start = ?, default_term_end = ? WHERE id = ?`,
 		tz, strArg(termStart), strArg(termEnd), userID)
 	return err
+}
+
+func updateUserTheme(db *DB, userID int64, themeJSON string) error {
+	res, err := db.write.Exec(`UPDATE users SET theme = ? WHERE id = ?`, themeJSON, userID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------- invites

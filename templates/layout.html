@@ -3,16 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="{{.ThemeMode}}">
+  <meta name="theme-color" content="{{.ThemeColor}}">
   <title>{{.Title}} · QuestLog</title>
   <link rel="stylesheet" href="/static/style.css">
+  <style id="theme-vars">{{.ThemeCSS}}</style>
 </head>
 <body class="nav-{{.Nav}}">
 <a class="skip-link" href="#main">Skip to content</a>
 {{if .User}}
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand" href="/" aria-label="QuestLog home">Quest<span>Log</span></a>
+    <a class="brand" href="/" aria-label="QuestLog home">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-copy"><strong>QuestLog</strong><small>adventurer planner</small></span>
+    </a>
     <nav class="topnav" aria-label="Main">
       <a href="/" class="{{if eq .Nav "board"}}is-active{{end}}">Quest Board</a>
       <a href="/projects" class="{{if eq .Nav "projects"}}is-active{{end}}">Campaigns</a>
