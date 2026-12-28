@@ -2,11 +2,16 @@
 <nav class="crumbs"><a href="/tasks">← Quest Log</a></nav>
 <header class="page-head">
   <div>
-    <p class="eyebrow">{{if .IsNew}}New Quest{{else}}Quest{{if .Task.CompletedAt}} · Cleared{{end}}{{end}}</p>
+    <p class="eyebrow">{{if .IsNew}}New Quest{{else if .Task.IsTemplate}}Repeating Quest{{else}}Quest{{if .Task.CompletedAt}} · Cleared{{end}}{{end}}</p>
     <h1>{{if .IsNew}}Log a Quest{{else}}{{.Task.Title}}{{end}}</h1>
     {{if not .IsNew}}
     <div class="quest-meta">
+      {{if .Task.IsTemplate}}
+      <span class="pill pill-repeat">↻ {{.Task.RepeatLabel}}</span>
+      {{else}}
       <span class="pill {{if .Task.CompletedAt}}pill-done{{else if .Task.Overdue}}pill-overdue{{else}}pill-due{{end}}">{{if .Task.CompletedAt}}{{.Task.CompletedHint}}{{else if .Task.Overdue}}{{.Task.OverdueLabel}}{{else}}{{.Task.DueHint}}{{end}}</span>
+      {{if .Task.RepeatLabel}}<a class="pill pill-repeat" href="/tasks/{{with .Task.RecurrenceTemplateID}}{{.}}{{end}}" title="Edit repeating quest">↻ {{.Task.RepeatLabel}}</a>{{end}}
+      {{end}}
       {{if .Task.ProjectID}}<a class="pill pill-campaign" href="/projects/{{.Task.ProjectID}}">{{.Task.ProjectTitle}}</a>{{end}}
       {{range .Task.Direct}}<a class="pill pill-subject" href="/subjects/{{.ID}}" style="--dot: {{.Color}}"><span class="dot"></span>{{.Code}}</a>{{end}}
       {{range .Task.Inherited}}<a class="pill pill-subject pill-inherited" href="/subjects/{{.ID}}" style="--dot: {{.Color}}" title="Inherited from campaign"><span class="dot"></span>{{.Code}}<span class="inherit-mark" aria-hidden="true">↳</span></a>{{end}}
@@ -19,38 +24,62 @@
 <section class="panel panel-light" id="objectives">
   <div class="section-head">
     <h2>Objectives</h2>
+    {{if .Task.IsTemplate}}
+    <span class="progress-text">{{if .Task.Total}}{{.Task.Total}} Objectives per repeat{{else}}No objectives{{end}}</span>
+    {{else}}
     <span class="progress-text" data-objective-status>{{if .Task.Total}}{{.Task.Done}}/{{.Task.Total}} Objectives{{else}}No objectives{{end}}</span>
-  </div>
-  {{if .Task.Stages}}
-  <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{.Task.Total}}" aria-valuenow="{{.Task.Done}}" aria-label="Objective progress"><div class="progress-fill" data-progress-fill style="width: {{.Task.Percent}}%"></div></div>
-  <ul class="objective-list">
-    {{range .Task.Stages}}
-    <li class="objective-row" data-stage-row="{{.ID}}">
-      <form method="post" action="/tasks/{{$.Task.ID}}" class="objective-toggle-form">
-        <input type="hidden" name="action" value="stage_toggle">
-        <input type="hidden" name="stage_id" value="{{.ID}}">
-        <input type="hidden" name="is_done" value="{{if .IsDone}}false{{else}}true{{end}}">
-        <label class="objective-check">
-          <input type="checkbox" class="stage-toggle" data-stage-id="{{.ID}}" data-task-id="{{$.Task.ID}}" {{if .IsDone}}checked{{end}}>
-          <span class="objective-title">{{.Title}}</span>
-        </label>
-        <button type="submit" class="visually-hidden">Toggle objective</button>
-      </form>
-      <form method="post" action="/tasks/{{$.Task.ID}}" class="inline-form" data-confirm-form="Delete this objective?">
-        <input type="hidden" name="action" value="stage_delete">
-        <input type="hidden" name="stage_id" value="{{.ID}}">
-        <button type="submit" class="btn btn-small btn-danger-quiet">Delete</button>
-      </form>
-    </li>
     {{end}}
-  </ul>
+  </div>
+  {{if .Task.IsTemplate}}
+    {{if .Task.Stages}}
+    <ul class="objective-list">
+      {{range .Task.Stages}}
+      <li class="objective-row" data-stage-row="{{.ID}}">
+        <span class="objective-title grow">{{.Title}}</span>
+        <form method="post" action="/tasks/{{$.Task.ID}}" class="inline-form" data-confirm-form="Delete this objective?">
+          <input type="hidden" name="action" value="stage_delete">
+          <input type="hidden" name="stage_id" value="{{.ID}}">
+          <button type="submit" class="btn btn-small btn-danger-quiet">Delete</button>
+        </form>
+      </li>
+      {{end}}
+    </ul>
+    <p class="hint">Each repeat starts with a fresh, unchecked copy of these objectives.</p>
+    {{else}}
+    <p class="muted">Each repeat starts with a fresh copy of these objectives. Add objectives to break the repeating quest into steps.</p>
+    {{end}}
   {{else}}
-  <p class="muted">Add objectives to break this quest into steps. With no objectives, clear it with one click on the Quest Board — or right here.</p>
-  <form method="post" action="/tasks/{{.Task.ID}}" class="inline-form">
-    <input type="hidden" name="action" value="complete">
-    <input type="hidden" name="completed" value="{{if .Task.CompletedAt}}false{{else}}true{{end}}">
-    <button type="submit" class="btn btn-accent">{{if .Task.CompletedAt}}Reopen Quest{{else}}Clear Quest{{end}}</button>
-  </form>
+    {{if .Task.Stages}}
+    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{.Task.Total}}" aria-valuenow="{{.Task.Done}}" aria-label="Objective progress"><div class="progress-fill" data-progress-fill style="width: {{.Task.Percent}}%"></div></div>
+    <ul class="objective-list">
+      {{range .Task.Stages}}
+      <li class="objective-row" data-stage-row="{{.ID}}">
+        <form method="post" action="/tasks/{{$.Task.ID}}" class="objective-toggle-form">
+          <input type="hidden" name="action" value="stage_toggle">
+          <input type="hidden" name="stage_id" value="{{.ID}}">
+          <input type="hidden" name="is_done" value="{{if .IsDone}}false{{else}}true{{end}}">
+          <label class="objective-check">
+            <input type="checkbox" class="stage-toggle" data-stage-id="{{.ID}}" data-task-id="{{$.Task.ID}}" {{if .IsDone}}checked{{end}}>
+            <span class="objective-title">{{.Title}}</span>
+          </label>
+          <button type="submit" class="visually-hidden">Toggle objective</button>
+        </form>
+        <form method="post" action="/tasks/{{$.Task.ID}}" class="inline-form" data-confirm-form="Delete this objective?">
+          <input type="hidden" name="action" value="stage_delete">
+          <input type="hidden" name="stage_id" value="{{.ID}}">
+          <button type="submit" class="btn btn-small btn-danger-quiet">Delete</button>
+        </form>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="muted">Add objectives to break this quest into steps. With no objectives, clear it with one click on the Quest Board — or right here.</p>
+    <form method="post" action="/tasks/{{.Task.ID}}" class="inline-form">
+      <input type="hidden" name="action" value="complete">
+      <input type="hidden" name="completed" value="{{if .Task.CompletedAt}}false{{else}}true{{end}}">
+      <button type="submit" class="btn btn-accent">{{if .Task.CompletedAt}}Reopen Quest{{else}}Clear Quest{{end}}</button>
+    </form>
+    {{end}}
   {{end}}
   <form method="post" action="/tasks/{{.Task.ID}}" class="inline-add">
     <input type="hidden" name="action" value="stage_add">
@@ -79,16 +108,52 @@
         {{range .Campaigns}}<option value="{{.ID}}" {{if eq $.Form.ProjectID (printf "%d" .ID)}}selected{{end}}>{{.Title}}{{if .IsArchived}} (archived){{end}}</option>{{end}}
       </select>
     </label>
-    <label class="field">Scheduled date <span class="hint">when you'll tackle it</span>
+    <label class="field">Scheduled date <span class="hint" data-scheduled-hint>{{if eq .Form.Recurrence "none"}}when you'll tackle it{{else}}first repeat day{{end}}</span>
       <input type="date" name="scheduled_date" value="{{.Form.ScheduledDate}}">
     </label>
-    <label class="field">Due date
-      <input type="date" name="due_date" value="{{.Form.DueDate}}">
+    <label class="field"><span data-due-label>Due date</span>
+      <input type="date" name="due_date" value="{{.Form.DueDate}}" data-due-input {{if and (not .IsNew) .Task.IsTemplate}}disabled{{end}}>
     </label>
     <label class="field">Sort order
       <input type="number" name="sort_order" value="{{if .Form.SortOrder}}{{.Form.SortOrder}}{{else}}0{{end}}">
     </label>
   </div>
+  {{if and (not .IsNew) .Task.RecurrenceTemplateID}}
+  <div class="inherited-note">
+    <strong>Repeating quest:</strong> <span class="pill pill-repeat">↻ {{.Task.RepeatLabel}}</span>
+    <span class="muted">Changes here only affect this occurrence.</span>
+    <a href="/tasks/{{with .Task.RecurrenceTemplateID}}{{.}}{{end}}">Edit repeating series</a>
+  </div>
+  {{end}}
+  {{if .ShowRepeat}}
+  <fieldset class="field-group repeat-fieldset">
+    <legend>Repeat <span class="hint">daily or weekly quest</span></legend>
+    <div class="form-grid">
+      <label class="field">Repeat
+        <select name="recurrence" data-repeat-select>
+          <option value="none" {{if eq .Form.Recurrence "none"}}selected{{end}}>Does not repeat</option>
+          <option value="daily" {{if eq .Form.Recurrence "daily"}}selected{{end}}>Daily</option>
+          <option value="weekly" {{if eq .Form.Recurrence "weekly"}}selected{{end}}>Weekly</option>
+        </select>
+      </label>
+      <label class="field">Repeat until <span class="hint">optional</span>
+        <input type="date" name="repeat_until" value="{{.Form.RepeatUntil}}" data-repeat-until>
+      </label>
+    </div>
+    <div class="repeat-days" data-repeat-days data-today-weekday="{{.TodayWeekday}}">
+      <span class="hint repeat-days-label">Repeat days <span data-repeat-hint></span></span>
+      <div class="days-checks">
+        <label class="check-pill"><input type="checkbox" name="repeat_days" value="MO" {{if .Form.HasRepeatDay "MO"}}checked{{end}}> Mon</label>
+        <label class="check-pill"><input type="checkbox" name="repeat_days" value="TU" {{if .Form.HasRepeatDay "TU"}}checked{{end}}> Tue</label>
+        <label class="check-pill"><input type="checkbox" name="repeat_days" value="WE" {{if .Form.HasRepeatDay "WE"}}checked{{end}}> Wed</label>
+        <label class="check-pill"><input type="checkbox" name="repeat_days" value="TH" {{if .Form.HasRepeatDay "TH"}}checked{{end}}> Thu</label>
+        <label class="check-pill"><input type="checkbox" name="repeat_days" value="FR" {{if .Form.HasRepeatDay "FR"}}checked{{end}}> Fri</label>
+        <label class="check-pill"><input type="checkbox" name="repeat_days" value="SA" {{if .Form.HasRepeatDay "SA"}}checked{{end}}> Sat</label>
+        <label class="check-pill"><input type="checkbox" name="repeat_days" value="SU" {{if .Form.HasRepeatDay "SU"}}checked{{end}}> Sun</label>
+      </div>
+    </div>
+  </fieldset>
+  {{end}}
   <fieldset class="field-group">
     <legend>Guilds <span class="hint">directly on this quest</span></legend>
     {{template "subjectChecks" (dict "Subjects" .Subjects "Form" .Form)}}
@@ -113,13 +178,18 @@
   <div class="prose">{{md .Task.DescriptionMD}}</div>
 </section>
 {{end}}
-<form method="post" action="/tasks/{{.Task.ID}}" class="danger-zone panel panel-dark" data-confirm-form="Delete this quest and all its objectives?">
+<form method="post" action="/tasks/{{.Task.ID}}" class="danger-zone panel panel-dark" data-confirm-form="{{if .Task.IsTemplate}}Delete this repeating quest and all its generated occurrences?{{else}}Delete this quest and all its objectives?{{end}}">
   <input type="hidden" name="action" value="delete">
   <div>
+    {{if .Task.IsTemplate}}
+    <strong>Delete Repeating Quest</strong>
+    <p class="muted">This removes the repeating quest and all of its generated occurrences permanently.</p>
+    {{else}}
     <strong>Delete Quest</strong>
     <p class="muted">This removes the quest and its objectives permanently.</p>
+    {{end}}
   </div>
-  <button type="submit" class="btn btn-danger">Delete Quest</button>
+  <button type="submit" class="btn btn-danger">{{if .Task.IsTemplate}}Delete Repeating Quest{{else}}Delete Quest{{end}}</button>
 </form>
 {{end}}
 {{end}}

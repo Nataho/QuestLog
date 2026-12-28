@@ -25,6 +25,7 @@
       {{else}}
       <span class="pill pill-due {{if .Overdue}}pill-overdue{{end}}">{{.DueHint}}</span>
       {{end}}
+      {{if .RepeatLabel}}<a class="pill pill-repeat" href="/tasks/{{if .IsTemplate}}{{.ID}}{{else}}{{with .RecurrenceTemplateID}}{{.}}{{end}}{{end}}" title="Repeating quest — edit series">↻ {{.RepeatLabel}}</a>{{end}}
       {{if .ProjectID}}<a class="pill pill-campaign" href="/projects/{{.ProjectID}}">{{.ProjectTitle}}</a>{{end}}
       {{range .Direct}}<a class="pill pill-subject" href="/tasks?subject={{.ID}}" style="--dot: {{.Color}}" title="{{.Name}}"><span class="dot"></span>{{.Code}}</a>{{end}}
       {{range .Inherited}}<a class="pill pill-subject pill-inherited" href="/tasks?subject={{.ID}}" style="--dot: {{.Color}}" title="Inherited from campaign: {{.Name}}"><span class="dot"></span>{{.Code}}<span class="inherit-mark" aria-hidden="true">↳</span></a>{{end}}

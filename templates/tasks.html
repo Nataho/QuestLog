@@ -38,6 +38,31 @@
   </div>
 </form>
 
+{{if .Recurring}}
+<section class="panel">
+  <div class="section-head"><h2>Repeating Quests</h2><span class="count">{{len .Recurring}}</span></div>
+  <div class="card-list">
+    {{range .Recurring}}
+    <article class="quest-card repeat-card">
+      <div class="quest-check"><span class="pill pill-repeat">↻ {{.RepeatLabel}}</span></div>
+      <div class="quest-body">
+        <h3 class="quest-title"><a href="/tasks/{{.ID}}">{{.Title}}</a></h3>
+        <div class="quest-meta">
+          {{if .ProjectID}}<a class="pill pill-campaign" href="/projects/{{.ProjectID}}">{{.ProjectTitle}}</a>{{end}}
+          {{range .Direct}}<a class="pill pill-subject" href="/tasks?subject={{.ID}}" style="--dot: {{.Color}}" title="{{.Name}}"><span class="dot"></span>{{.Code}}</a>{{end}}
+          {{range .Inherited}}<a class="pill pill-subject pill-inherited" href="/tasks?subject={{.ID}}" style="--dot: {{.Color}}" title="Inherited from campaign: {{.Name}}"><span class="dot"></span>{{.Code}}<span class="inherit-mark" aria-hidden="true">↳</span></a>{{end}}
+          {{if .ScheduledDate}}<span class="meta-note">Starts {{day (sd .ScheduledDate)}}</span>{{end}}
+          {{if .RecurrenceEnd}}<span class="meta-note">until {{day (sd .RecurrenceEnd)}}</span>{{end}}
+          {{if .Stages}}<span class="meta-note">{{.Total}} objectives per repeat</span>{{end}}
+        </div>
+      </div>
+      <a class="btn btn-small btn-quiet" href="/tasks/{{.ID}}">Edit series</a>
+    </article>
+    {{end}}
+  </div>
+</section>
+{{end}}
+
 <section class="panel panel-light">
   <div class="section-head"><h2>Results</h2><span class="count">{{len .Tasks}}</span></div>
   {{if .Tasks}}

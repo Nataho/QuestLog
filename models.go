@@ -13,6 +13,7 @@ var (
 	ErrNotFound  = errors.New("not found")
 	ErrHasStages = errors.New("quest has objectives")
 	ErrBadInput  = errors.New("invalid input")
+	ErrTemplate  = errors.New("repeating quest template")
 )
 
 type User struct {
@@ -65,18 +66,22 @@ type Project struct {
 }
 
 type Task struct {
-	ID            int64
-	UserID        int64
-	ProjectID     *int64
-	ProjectTitle  string
-	Title         string
-	DescriptionMD string
-	ScheduledDate *string
-	DueDate       *string
-	CompletedAt   *string
-	SortOrder     int
-	CreatedAt     string
-	UpdatedAt     string
+	ID                   int64
+	UserID               int64
+	ProjectID            *int64
+	ProjectTitle         string
+	Title                string
+	DescriptionMD        string
+	ScheduledDate        *string
+	DueDate              *string
+	CompletedAt          *string
+	SortOrder            int
+	CreatedAt            string
+	UpdatedAt            string
+	Recurrence           string
+	RecurrenceDays       string
+	RecurrenceEnd        *string
+	RecurrenceTemplateID *int64
 }
 
 type Stage struct {
@@ -99,6 +104,8 @@ type TaskView struct {
 	Overdue       bool
 	OverdueLabel  string
 	CompletedHint string
+	IsTemplate    bool
+	RepeatLabel   string
 }
 
 type ScheduleBlock struct {
@@ -121,13 +128,16 @@ type ScheduleBlock struct {
 }
 
 type TaskInput struct {
-	Title         string
-	DescriptionMD string
-	ProjectID     *int64
-	ScheduledDate *string
-	DueDate       *string
-	SortOrder     int
-	SubjectIDs    []int64
+	Title          string
+	DescriptionMD  string
+	ProjectID      *int64
+	ScheduledDate  *string
+	DueDate        *string
+	SortOrder      int
+	SubjectIDs     []int64
+	Recurrence     string
+	RecurrenceDays string
+	RecurrenceEnd  *string
 }
 
 type TaskCompletion struct {
@@ -622,7 +632,8 @@ func projectProgress(db *DB, userID, projectID int64) (percent, total, cleared i
 
 const taskCols = `t.id, t.user_id, t.project_id, COALESCE(p.title, ''), t.title, t.description_md,
 	COALESCE(t.scheduled_date, ''), COALESCE(t.due_date, ''), COALESCE(t.completed_at, ''),
-	t.sort_order, t.created_at, t.updated_at`
+	t.sort_order, t.created_at, t.updated_at,
+	COALESCE(t.recurrence, 'none'), COALESCE(t.recurrence_days, ''), t.recurrence_end, t.recurrence_template_id`
 
 const taskFrom = ` FROM tasks t LEFT JOIN projects p ON p.id = t.project_id AND p.user_id = t.user_id`
 
@@ -630,28 +641,54 @@ const overdueCond = `((t.due_date IS NOT NULL AND t.due_date <> '' AND t.due_dat
 
 const activeCond = `(t.completed_at IS NULL AND NOT ` + overdueCond + ` AND (t.scheduled_date = ? OR (t.scheduled_date IS NULL AND t.due_date = ?)))`
 
+// Recurring templates live in tasks with recurrence <> 'none' and no
+// recurrence_template_id; generated occurrences point at their template.
+const excludeTemplatesCond = `(t.recurrence = 'none' OR t.recurrence_template_id IS NOT NULL)`
+
 func scanTask(row interface{ Scan(dest ...any) error }) (*TaskView, error) {
 	v := &TaskView{}
-	var projectID sql.NullInt64
-	var sched, due, completed sql.NullString
+	var projectID, templateID sql.NullInt64
+	var sched, due, completed, recurrenceEnd sql.NullString
 	if err := row.Scan(&v.ID, &v.UserID, &projectID, &v.ProjectTitle, &v.Title, &v.DescriptionMD,
-		&sched, &due, &completed, &v.SortOrder, &v.CreatedAt, &v.UpdatedAt); err != nil {
+		&sched, &due, &completed, &v.SortOrder, &v.CreatedAt, &v.UpdatedAt,
+		&v.Recurrence, &v.RecurrenceDays, &recurrenceEnd, &templateID); err != nil {
 		return nil, err
 	}
 	if projectID.Valid {
 		id := projectID.Int64
 		v.ProjectID = &id
 	}
+	if templateID.Valid {
+		id := templateID.Int64
+		v.RecurrenceTemplateID = &id
+	}
+	if v.Recurrence == "" {
+		v.Recurrence = "none"
+	}
 	v.ScheduledDate = nullStrNonEmpty(sched)
 	v.DueDate = nullStrNonEmpty(due)
 	v.CompletedAt = nullStrNonEmpty(completed)
+	v.RecurrenceEnd = nullStrNonEmpty(recurrenceEnd)
 	return v, nil
 }
 
-// queryTasks runs a user-scoped task query and hydrates subjects, stages and labels.
+// queryTasks runs a user-scoped task query and hydrates subjects, stages and
+// labels. Recurring templates are excluded; generated occurrences are included.
 func queryTasks(db *DB, user *User, now time.Time, where string, args []any, order string, limit int) ([]*TaskView, error) {
+	return queryTasksOpts(db, user, now, where, args, order, limit, false)
+}
+
+// queryTasksWithTemplates includes recurring template rows as well.
+func queryTasksWithTemplates(db *DB, user *User, now time.Time, where string, args []any, order string, limit int) ([]*TaskView, error) {
+	return queryTasksOpts(db, user, now, where, args, order, limit, true)
+}
+
+func queryTasksOpts(db *DB, user *User, now time.Time, where string, args []any, order string, limit int, includeTemplates bool) ([]*TaskView, error) {
 	q := `SELECT ` + taskCols + taskFrom + ` WHERE t.user_id = ?`
 	params := []any{user.ID}
+	if !includeTemplates {
+		q += ` AND ` + excludeTemplatesCond
+	}
 	if where != "" {
 		q += ` AND (` + where + `)`
 		params = append(params, args...)
@@ -827,12 +864,52 @@ func hydrateTasksAt(db *DB, user *User, views []*TaskView, today string, loc *ti
 				v.CompletedHint = "Cleared"
 			}
 		}
+		v.IsTemplate = v.Recurrence != "none" && v.RecurrenceTemplateID == nil
+		if v.Recurrence != "none" {
+			v.RepeatLabel = repeatLabel(v.Recurrence, v.RecurrenceDays)
+		}
 	}
 	return nil
 }
 
+// repeatLabel builds the short "repeats" hint shown on cards and editors.
+func repeatLabel(recurrence, days string) string {
+	var labels []string
+	for _, tok := range strings.Split(days, ",") {
+		tok = strings.TrimSpace(tok)
+		if tok == "" {
+			continue
+		}
+		if lbl, ok := weekdayLabels[tok]; ok {
+			labels = append(labels, lbl)
+		}
+	}
+	if recurrence == "daily" && len(labels) == 7 {
+		return "Every day"
+	}
+	if len(labels) == 0 {
+		return "Every day"
+	}
+	switch recurrence {
+	case "daily":
+		return "Daily · " + strings.Join(labels, ", ")
+	case "weekly":
+		return "Weekly · " + strings.Join(labels, ", ")
+	}
+	return ""
+}
+
+func dayInList(days, token string) bool {
+	for _, d := range strings.Split(days, ",") {
+		if strings.TrimSpace(d) == token {
+			return true
+		}
+	}
+	return false
+}
+
 func getTaskView(db *DB, user *User, taskID int64, now time.Time) (*TaskView, error) {
-	views, err := queryTasks(db, user, now, `t.id = ?`, []any{taskID}, ``, 1)
+	views, err := queryTasksWithTemplates(db, user, now, `t.id = ?`, []any{taskID}, ``, 1)
 	if err != nil {
 		return nil, err
 	}
@@ -840,6 +917,17 @@ func getTaskView(db *DB, user *User, taskID int64, now time.Time) (*TaskView, er
 		return nil, ErrNotFound
 	}
 	return views[0], nil
+}
+
+// listRecurringTemplates returns the user's repeating quest definitions.
+func listRecurringTemplates(db *DB, user *User, now time.Time, projectID *int64) ([]*TaskView, error) {
+	where := `t.recurrence <> 'none' AND t.recurrence_template_id IS NULL`
+	var args []any
+	if projectID != nil {
+		where += ` AND t.project_id = ?`
+		args = append(args, *projectID)
+	}
+	return queryTasksWithTemplates(db, user, now, where, args, `t.sort_order ASC, t.id ASC`, 0)
 }
 
 // boardBuckets returns the five Quest Board lists using the user's local today.
@@ -899,9 +987,14 @@ func createTask(db *DB, userID int64, in TaskInput, now string) (int64, error) {
 		return 0, err
 	}
 	defer tx.Rollback()
-	res, err := tx.Exec(`INSERT INTO tasks(user_id, project_id, title, description_md, scheduled_date, due_date, completed_at, sort_order, created_at, updated_at)
-		VALUES(?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
-		userID, int64Val(in.ProjectID), in.Title, in.DescriptionMD, strArg(in.ScheduledDate), strArg(in.DueDate), in.SortOrder, now, now)
+	recurrence := in.Recurrence
+	if recurrence == "" {
+		recurrence = "none"
+	}
+	res, err := tx.Exec(`INSERT INTO tasks(user_id, project_id, title, description_md, scheduled_date, due_date, completed_at, sort_order, created_at, updated_at, recurrence, recurrence_days, recurrence_end)
+		VALUES(?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
+		userID, int64Val(in.ProjectID), in.Title, in.DescriptionMD, strArg(in.ScheduledDate), strArg(in.DueDate), in.SortOrder, now, now,
+		recurrence, in.RecurrenceDays, strArg(in.RecurrenceEnd))
 	if err != nil {
 		return 0, err
 	}
@@ -939,9 +1032,15 @@ func updateTask(db *DB, userID, taskID int64, in TaskInput, now string) error {
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.Exec(`UPDATE tasks SET project_id = ?, title = ?, description_md = ?, scheduled_date = ?, due_date = ?, sort_order = ?, updated_at = ?
+	recurrence := in.Recurrence
+	if recurrence == "" {
+		recurrence = "none"
+	}
+	res, err := tx.Exec(`UPDATE tasks SET project_id = ?, title = ?, description_md = ?, scheduled_date = ?, due_date = ?, sort_order = ?, updated_at = ?,
+		recurrence = ?, recurrence_days = ?, recurrence_end = ?
 		WHERE id = ? AND user_id = ?`,
-		int64Val(in.ProjectID), in.Title, in.DescriptionMD, strArg(in.ScheduledDate), strArg(in.DueDate), in.SortOrder, now, taskID, userID)
+		int64Val(in.ProjectID), in.Title, in.DescriptionMD, strArg(in.ScheduledDate), strArg(in.DueDate), in.SortOrder, now,
+		recurrence, in.RecurrenceDays, strArg(in.RecurrenceEnd), taskID, userID)
 	if err != nil {
 		return err
 	}
@@ -999,14 +1098,20 @@ func setTaskCompleted(db *DB, userID, taskID int64, completed bool, now string) 
 	defer tx.Rollback()
 	var cur sql.NullString
 	var stageCount int
+	var recurrence string
+	var templateID sql.NullInt64
 	err = tx.QueryRow(`SELECT t.completed_at,
-		(SELECT COUNT(*) FROM task_stages s WHERE s.task_id = t.id)
-		FROM tasks t WHERE t.id = ? AND t.user_id = ?`, taskID, userID).Scan(&cur, &stageCount)
+		(SELECT COUNT(*) FROM task_stages s WHERE s.task_id = t.id),
+		COALESCE(t.recurrence, 'none'), t.recurrence_template_id
+		FROM tasks t WHERE t.id = ? AND t.user_id = ?`, taskID, userID).Scan(&cur, &stageCount, &recurrence, &templateID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return TaskCompletion{}, ErrNotFound
 	}
 	if err != nil {
 		return TaskCompletion{}, err
+	}
+	if recurrence != "none" && !templateID.Valid {
+		return TaskCompletion{}, ErrTemplate
 	}
 	if stageCount > 0 {
 		return TaskCompletion{}, ErrHasStages
@@ -1040,7 +1145,15 @@ func recalcTaskCompletion(tx *sql.Tx, taskID int64, now string) (done, total int
 		return
 	}
 	var cur sql.NullString
-	if err = tx.QueryRow(`SELECT completed_at FROM tasks WHERE id = ?`, taskID).Scan(&cur); err != nil {
+	var recurrence string
+	var templateID sql.NullInt64
+	if err = tx.QueryRow(`SELECT completed_at, COALESCE(recurrence, 'none'), recurrence_template_id FROM tasks WHERE id = ?`, taskID).Scan(&cur, &recurrence, &templateID); err != nil {
+		return
+	}
+	if recurrence != "none" && !templateID.Valid {
+		// Repeating quest templates never complete directly; their daily
+		// occurrences do.
+		completedAt = nil
 		return
 	}
 	switch {
@@ -1074,13 +1187,19 @@ func setStageDone(db *DB, userID, stageID int64, isDone bool, now string) (TaskC
 	}
 	defer tx.Rollback()
 	var taskID int64
-	err = tx.QueryRow(`SELECT s.task_id FROM task_stages s JOIN tasks t ON t.id = s.task_id
-		WHERE s.id = ? AND t.user_id = ?`, stageID, userID).Scan(&taskID)
+	var recurrence string
+	var templateID sql.NullInt64
+	err = tx.QueryRow(`SELECT s.task_id, COALESCE(t.recurrence, 'none'), t.recurrence_template_id
+		FROM task_stages s JOIN tasks t ON t.id = s.task_id
+		WHERE s.id = ? AND t.user_id = ?`, stageID, userID).Scan(&taskID, &recurrence, &templateID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return TaskCompletion{}, ErrNotFound
 	}
 	if err != nil {
 		return TaskCompletion{}, err
+	}
+	if recurrence != "none" && !templateID.Valid {
+		return TaskCompletion{}, ErrTemplate
 	}
 	if _, err := tx.Exec(`UPDATE task_stages SET is_done = ? WHERE id = ?`, boolInt(isDone), stageID); err != nil {
 		return TaskCompletion{}, err
@@ -1156,6 +1275,197 @@ func deleteStage(db *DB, userID, stageID int64, now string) (TaskCompletion, err
 		return TaskCompletion{}, err
 	}
 	return TaskCompletion{TaskID: taskID, DoneCount: done, TotalCount: total, Completed: completedAt != nil, CompletedAt: completedAt}, nil
+}
+
+// ---------------------------------------------------------------- recurring quests
+
+// ensureRecurringOccurrences creates today's occurrence for every repeating
+// template of the user that is active today. It is idempotent (enforced by a
+// unique index on template + date) and is only called from mutations (saving a
+// template, login) or the background ticker, never from a GET handler.
+func ensureRecurringOccurrences(db *DB, user *User, now time.Time) error {
+	day := dayInfoAt(now, user.Timezone)
+	today := day.Today
+	todayToken := weekdayToken(parseDay(today).Weekday())
+	nowStr := utcStamp(now)
+
+	tx, err := db.write.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	type templateRow struct {
+		id         int64
+		projectID  sql.NullInt64
+		title      string
+		desc       string
+		start      string
+		recurrence string
+		days       string
+		end        string
+		sortOrder  int
+	}
+	rows, err := tx.Query(`SELECT id, project_id, title, description_md, COALESCE(scheduled_date, ''),
+		COALESCE(recurrence, 'none'), COALESCE(recurrence_days, ''), COALESCE(recurrence_end, ''), sort_order
+		FROM tasks WHERE user_id = ? AND recurrence <> 'none' AND recurrence_template_id IS NULL`, user.ID)
+	if err != nil {
+		return err
+	}
+	var templates []templateRow
+	for rows.Next() {
+		var t templateRow
+		if err := rows.Scan(&t.id, &t.projectID, &t.title, &t.desc, &t.start, &t.recurrence, &t.days, &t.end, &t.sortOrder); err != nil {
+			rows.Close()
+			return err
+		}
+		templates = append(templates, t)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	for _, t := range templates {
+		if t.recurrence != "daily" && t.recurrence != "weekly" {
+			continue
+		}
+		start := t.start
+		if !validDay(start) {
+			start = today
+		}
+		if today < start {
+			continue
+		}
+		if t.end != "" && validDay(t.end) && today > t.end {
+			continue
+		}
+		// Daily templates with an empty day list default to every day.
+		if t.days != "" && !dayInList(t.days, todayToken) {
+			continue
+		}
+		if t.days == "" && t.recurrence == "weekly" {
+			continue
+		}
+		var exists int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM tasks WHERE user_id = ? AND recurrence_template_id = ? AND scheduled_date = ?`,
+			user.ID, t.id, today).Scan(&exists); err != nil {
+			return err
+		}
+		if exists > 0 {
+			continue
+		}
+		var projectArg any
+		if t.projectID.Valid {
+			projectArg = t.projectID.Int64
+		}
+		var endArg any
+		if t.end != "" {
+			endArg = t.end
+		}
+		res, err := tx.Exec(`INSERT INTO tasks(user_id, project_id, title, description_md, scheduled_date, due_date, completed_at,
+			sort_order, created_at, updated_at, recurrence, recurrence_days, recurrence_end, recurrence_template_id)
+			VALUES(?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
+			user.ID, projectArg, t.title, t.desc, today, today, t.sortOrder, nowStr, nowStr,
+			t.recurrence, t.days, endArg, t.id)
+		if err != nil {
+			return err
+		}
+		occID, err := res.LastInsertId()
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT INTO task_subjects(task_id, subject_id)
+			SELECT ?, subject_id FROM task_subjects WHERE task_id = ?`, occID, t.id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT INTO task_stages(task_id, title, is_done, sort_order)
+			SELECT ?, title, 0, sort_order FROM task_stages WHERE task_id = ? ORDER BY sort_order, id`, occID, t.id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// refreshRecurringOccurrences re-syncs generated occurrences after a task is
+// created or edited. When the task is a repeating template, today's (and any
+// later) incomplete occurrences are rebuilt from the updated definition while
+// completed history stays untouched. Switching a template back to "none"
+// removes its incomplete occurrences.
+func refreshRecurringOccurrences(db *DB, user *User, taskID int64, now time.Time) error {
+	day := dayInfoAt(now, user.Timezone)
+	today := day.Today
+	tx, err := db.write.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var recurrence string
+	var templateID sql.NullInt64
+	err = tx.QueryRow(`SELECT COALESCE(recurrence, 'none'), recurrence_template_id FROM tasks WHERE id = ? AND user_id = ?`, taskID, user.ID).
+		Scan(&recurrence, &templateID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if templateID.Valid {
+		// Editing a single occurrence never rewrites the series.
+		return nil
+	}
+	if recurrence == "none" {
+		_, err = tx.Exec(`DELETE FROM tasks WHERE user_id = ? AND recurrence_template_id = ? AND completed_at IS NULL`, user.ID, taskID)
+	} else {
+		_, err = tx.Exec(`DELETE FROM tasks WHERE user_id = ? AND recurrence_template_id = ? AND completed_at IS NULL AND scheduled_date >= ?`,
+			user.ID, taskID, today)
+	}
+	if err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if recurrence == "none" {
+		return nil
+	}
+	return ensureRecurringOccurrences(db, user, now)
+}
+
+// ensureAllRecurringOccurrences runs the generator for every user; used at
+// startup and by the periodic background ticker.
+func ensureAllRecurringOccurrences(db *DB, now time.Time) error {
+	rows, err := db.read.Query(`SELECT id FROM users`)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	var firstErr error
+	for _, id := range ids {
+		u, err := getUserByID(db.read, id)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		if err := ensureRecurringOccurrences(db, u, now); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	return firstErr
 }
 
 // ---------------------------------------------------------------- schedule

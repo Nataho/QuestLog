@@ -377,6 +377,8 @@ a.pill:hover { border-color: var(--line-strong); color: var(--text); }
 .pill-due { background: var(--surface-2); border-color: var(--line); color: var(--muted); }
 .pill-overdue { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
 .pill-done { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); }
+.pill-repeat { background: var(--action-soft); border-color: transparent; color: var(--action-ink); }
+a.pill-repeat:hover { color: var(--action-ink); border-color: var(--action-dim); }
 .pill-campaign { background: var(--surface-2); border-color: var(--line); color: var(--muted); }
 a.pill-campaign:hover { color: var(--text); }
 .pill-subject { background: var(--surface-2); border-color: var(--line); color: var(--text); padding-left: 7px; font-weight: 600; }
@@ -504,6 +506,7 @@ a.campaign-title:hover { color: var(--accent-ink); }
   transition: border-color 0.18s var(--ease), background 0.18s var(--ease);
 }
 .quest-card:hover { border-color: var(--line-strong); }
+.repeat-card { align-items: center; }
 .quest-check { flex: 0 0 auto; padding-top: 1px; }
 .clear-check {
   display: inline-flex;
@@ -688,6 +691,11 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .check-pill:hover { border-color: var(--line-strong); }
 .check-pill:has(input:checked) { border-color: var(--accent-dim); background: var(--accent-soft); color: var(--accent-ink); }
 .days-checks { display: flex; flex-wrap: wrap; gap: 6px; }
+.repeat-fieldset legend .hint { margin-left: 4px; }
+.repeat-days { display: flex; flex-direction: column; gap: 7px; margin-top: 13px; }
+.repeat-days[hidden] { display: none !important; }
+.repeat-days-label { display: block; }
+.field-group legend .hint { margin-left: 4px; }
 .form-error {
   background: var(--danger-soft);
   color: var(--danger);

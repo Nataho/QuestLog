@@ -8,6 +8,7 @@ A multi-user, self-hosted student planner that runs as a single Go binary on [Ho
 - **Campaigns** (`/projects`): group big projects, attach Guilds that their quests inherit, track average completion and `X/Y quests cleared`, archive or delete.
 - **Quests** (`/tasks`): filterable Quest Log (Guild, Campaign, status, overdue, text search), full editor with sanitized Markdown notes, dates, Campaign, Guilds, and **Objectives**.
 - **Objectives**: a quest with objectives is cleared exactly when every objective is done (`PATCH /api/stages/{id}` with an explicit `is_done`). Deleting the last unchecked objective auto-clears the quest. Quests without objectives use a plain checkbox (`PATCH /api/tasks/{id}/complete` with explicit `completed`).
+- **Repeating Quests**: set **Repeat** to **Daily** (defaults to every day of the week; uncheck any days you want to skip) or **Weekly** (defaults to the start day's weekday; pick one or more days), with an optional **Repeat until** date. Each matching day gets a fresh occurrence with its own copy of the campaign, guilds, notes and unchecked objectives, so completing today's copy moves it to **Cleared Today** while past completions stay in history. Repeating series are listed under **Quests → Repeating Quests**; a background ticker (plus login and template saves) generates each day's occurrence without mutating on GET.
 - **Guilds** (`/subjects`): subjects with nine curated color swatches, shown only as dots or stripes; archive, edit, delete, and per-Guild overviews.
 - **Timetable** (`/schedule`): recurring class blocks with term dates (defaults come from Outpost Settings), overlap warnings, side-by-side lanes for colliding classes, a mobile day-selector agenda, and Google Calendar-ready exports.
 - **Outpost Settings** (`/settings`): IANA timezone, default term start/end, password change, JSON backup download, an admin-only **Guild Invites** manager, and per-user **Appearance** theming.
@@ -147,7 +148,7 @@ Import each into a **dedicated secondary calendar** using desktop Google Calenda
 | `timetable.go` | Weekly grid layout, collision detection and lanes |
 | `markdown.go` | Sanitized Markdown with hardened external links |
 | `dates.go` | Timezone-aware "today" and date helpers (with embedded `tzdata`) |
-| `migrations/` | Embedded SQL schema |
+| `migrations/` | Embedded SQL schema (users, tasks, recurring quests, timetable, sessions) |
 | `templates/`, `static/` | Server-rendered pages and progressive enhancement JS/CSS |
 | `graphify-out/` | Knowledge graph of the codebase (`graph.html`, `graph.json`, `GRAPH_REPORT.md`) |
 

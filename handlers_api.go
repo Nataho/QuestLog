@@ -13,6 +13,8 @@ func apiMutationError(w http.ResponseWriter, err error, fallback string) {
 		writeJSONError(w, http.StatusNotFound, "not found")
 	case errors.Is(err, ErrHasStages):
 		writeJSONError(w, http.StatusConflict, "quest has objectives; update objectives instead")
+	case errors.Is(err, ErrTemplate):
+		writeJSONError(w, http.StatusConflict, "repeating quests are completed through their daily occurrences")
 	case errors.Is(err, ErrBadInput):
 		writeJSONError(w, http.StatusBadRequest, "invalid input")
 	default:

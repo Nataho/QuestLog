@@ -265,6 +265,64 @@
     cleared.open = false;
   }
 
+  // ---------------------------------------------------------------- repeat controls on quest editor
+
+  var repeatSelect = document.querySelector("[data-repeat-select]");
+  if (repeatSelect) {
+    var repeatDaysWrap = document.querySelector("[data-repeat-days]");
+    var repeatCheckboxes = repeatDaysWrap ? Array.prototype.slice.call(repeatDaysWrap.querySelectorAll('input[name="repeat_days"]')) : [];
+    var scheduledInput = document.querySelector('input[name="scheduled_date"]');
+    var scheduledHint = document.querySelector("[data-scheduled-hint]");
+    var repeatHint = document.querySelector("[data-repeat-hint]");
+    var dueInput = document.querySelector("[data-due-input]");
+    var dueLabel = document.querySelector("[data-due-label]");
+    var jsWeekdays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+
+    var weekdayFromDate = function (value) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return null;
+      var parts = value.split("-").map(Number);
+      var d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+      if (isNaN(d.getTime())) return null;
+      return jsWeekdays[d.getUTCDay()];
+    };
+    var defaultRepeatWeekday = function () {
+      var fromSched = scheduledInput ? weekdayFromDate(scheduledInput.value) : null;
+      return fromSched || (repeatDaysWrap && repeatDaysWrap.getAttribute("data-today-weekday")) || "MO";
+    };
+    var syncRepeatControls = function (resetDays) {
+      var mode = repeatSelect.value;
+      var repeating = mode !== "none";
+      if (repeatDaysWrap) repeatDaysWrap.hidden = !repeating;
+      if (dueInput) dueInput.disabled = repeating;
+      if (dueLabel) dueLabel.textContent = repeating ? "Due date (not used when repeating)" : "Due date";
+      if (scheduledHint) scheduledHint.textContent = repeating ? "first repeat day" : "when you'll tackle it";
+      if (repeatHint) {
+        repeatHint.textContent = mode === "daily" ? "— defaults to every day" : (mode === "weekly" ? "— defaults to the start day's weekday" : "");
+      }
+      if (resetDays) {
+        if (mode === "daily") {
+          repeatCheckboxes.forEach(function (cb) { cb.checked = true; });
+        } else if (mode === "weekly") {
+          var day = defaultRepeatWeekday();
+          repeatCheckboxes.forEach(function (cb) { cb.checked = cb.value === day; });
+        }
+      }
+    };
+    repeatSelect.addEventListener("change", function () { syncRepeatControls(true); });
+    if (scheduledInput) {
+      scheduledInput.addEventListener("change", function () {
+        if (repeatSelect.value === "weekly") {
+          var checked = repeatCheckboxes.filter(function (cb) { return cb.checked; });
+          if (checked.length <= 1) {
+            var day = defaultRepeatWeekday();
+            repeatCheckboxes.forEach(function (cb) { cb.checked = cb.value === day; });
+          }
+        }
+      });
+    }
+    syncRepeatControls(false);
+  }
+
   // ---------------------------------------------------------------- appearance theme editor
   // Live preview ported from Trackpocket's shared/theme.js three-colour engine.
 

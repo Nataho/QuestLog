@@ -196,6 +196,9 @@ func (a *App) handleLoginPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.sm.Put(r.Context(), "user_id", user.ID)
+	if err := ensureRecurringOccurrences(a.db, user, a.now()); err != nil {
+		a.logger.Printf("recurring occurrences on login: %v", err)
+	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 

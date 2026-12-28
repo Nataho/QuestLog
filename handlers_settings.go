@@ -264,18 +264,22 @@ type exportStage struct {
 }
 
 type exportTask struct {
-	ID            int64         `json:"id"`
-	ProjectID     *int64        `json:"project_id"`
-	Title         string        `json:"title"`
-	DescriptionMD string        `json:"description_md"`
-	ScheduledDate *string       `json:"scheduled_date"`
-	DueDate       *string       `json:"due_date"`
-	CompletedAt   *string       `json:"completed_at"`
-	SortOrder     int           `json:"sort_order"`
-	SubjectIDs    []int64       `json:"subject_ids"`
-	Stages        []exportStage `json:"stages"`
-	CreatedAt     string        `json:"created_at"`
-	UpdatedAt     string        `json:"updated_at"`
+	ID                   int64         `json:"id"`
+	ProjectID            *int64        `json:"project_id"`
+	Title                string        `json:"title"`
+	DescriptionMD        string        `json:"description_md"`
+	ScheduledDate        *string       `json:"scheduled_date"`
+	DueDate              *string       `json:"due_date"`
+	CompletedAt          *string       `json:"completed_at"`
+	SortOrder            int           `json:"sort_order"`
+	Recurrence           string        `json:"recurrence,omitempty"`
+	RecurrenceDays       string        `json:"recurrence_days,omitempty"`
+	RecurrenceEnd        *string       `json:"recurrence_end"`
+	RecurrenceTemplateID *int64        `json:"recurrence_template_id"`
+	SubjectIDs           []int64       `json:"subject_ids"`
+	Stages               []exportStage `json:"stages"`
+	CreatedAt            string        `json:"created_at"`
+	UpdatedAt            string        `json:"updated_at"`
 }
 
 type exportBlock struct {
@@ -360,7 +364,7 @@ func (a *App) handleSettingsExport(w http.ResponseWriter, r *http.Request) {
 		backup.Projects = append(backup.Projects, ep)
 	}
 	days := dayInfoAt(now, fresh.Timezone)
-	views, err := queryTasks(a.db, fresh, now, ``, nil, `t.id ASC`, 0)
+	views, err := queryTasksWithTemplates(a.db, fresh, now, ``, nil, `t.id ASC`, 0)
 	if err != nil {
 		a.logger.Printf("export tasks: %v", err)
 		a.renderError(w, r, http.StatusInternalServerError, "Could not export data.")
@@ -370,7 +374,9 @@ func (a *App) handleSettingsExport(w http.ResponseWriter, r *http.Request) {
 		et := exportTask{
 			ID: v.ID, ProjectID: v.ProjectID, Title: v.Title, DescriptionMD: v.DescriptionMD,
 			ScheduledDate: v.ScheduledDate, DueDate: v.DueDate, CompletedAt: v.CompletedAt,
-			SortOrder: v.SortOrder, SubjectIDs: []int64{}, Stages: []exportStage{},
+			SortOrder: v.SortOrder, Recurrence: v.Recurrence, RecurrenceDays: v.RecurrenceDays,
+			RecurrenceEnd: v.RecurrenceEnd, RecurrenceTemplateID: v.RecurrenceTemplateID,
+			SubjectIDs: []int64{}, Stages: []exportStage{},
 			CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt,
 		}
 		for _, s := range v.Direct {

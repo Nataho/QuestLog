@@ -68,8 +68,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Hourly expired-session cleanup.
+	// Hourly expired-session cleanup and 5-minute recurring-quest occurrence ticker.
 	stopCleanup := make(chan struct{})
+	if err := ensureAllRecurringOccurrences(db, app.now()); err != nil {
+		app.logger.Printf("recurring occurrences: %v", err)
+	}
 	go func() {
 		ticker := time.NewTicker(time.Hour)
 		defer ticker.Stop()
@@ -78,6 +81,20 @@ func main() {
 			case <-ticker.C:
 				if err := app.store.deleteExpired(time.Now()); err != nil {
 					app.logger.Printf("session cleanup: %v", err)
+				}
+			case <-stopCleanup:
+				return
+			}
+		}
+	}()
+	go func() {
+		ticker := time.NewTicker(5 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				if err := ensureAllRecurringOccurrences(db, app.now()); err != nil {
+					app.logger.Printf("recurring occurrences: %v", err)
 				}
 			case <-stopCleanup:
 				return
