@@ -638,9 +638,12 @@ input[type="checkbox"].stage-toggle {
 /* ---------------------------------------------------------------- forms */
 
 .stack { display: flex; flex-direction: column; gap: 14px; }
-.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 11.5px; font-weight: 650; letter-spacing: 0.015em; color: var(--muted); }
+.field { display: block; min-width: 0; font-size: 11.5px; font-weight: 650; letter-spacing: 0.015em; color: var(--muted); }
+.field > .hint { margin-left: 4px; }
 .field input, .field select, .field textarea,
 input[type="text"], input[type="search"], input[type="password"], input[type="date"], input[type="time"], input[type="number"], input[type="email"], select, textarea {
+  display: block;
+  margin-top: 6px;
   width: 100%;
   min-height: 44px;
   padding: 10px 13px;
